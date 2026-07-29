@@ -1,0 +1,56 @@
+# ========== 凭据与敏感配置（绝对不能提交） ==========
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+credentials
+config.local.*
+
+# ========== 系统与编辑器缓存 ==========
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ========== 日志与临时文件 ==========
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# ========== 常见语言构建产物（选你用的语言保留即可） ==========
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Node.js / TypeScript
+node_modules/
+dist/
+build/
+.out/
+
+# Go
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+
+# Rust
+target/
+
+# ========== 智能体相关缓存 ==========
+.opencode/
+.superpowers/
