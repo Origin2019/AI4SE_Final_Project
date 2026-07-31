@@ -386,3 +386,84 @@ npm run build
 - ✅ 边界条件：命令执行超时（默认 30 秒，可配置）
 - ✅ 错误处理：命令失败、命令不存在、超时终止等异常正确捕获
 - ✅ 返回结构化结果（success, stdout, stderr, exitCode, error, timedOut）
+
+---
+
+## Task 6 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/runTests.test.ts`，包含 17 个测试用例，覆盖：
+- 测试执行成功（5 个测试：npm test 执行、stdout 捕获、stderr 捕获、自定义命令、空 summary）
+- 测试执行失败（2 个测试：非零退出码、命令不存在）
+- 输出解析（5 个测试：Jest 风格输出、通过/失败混合、全部通过、全部失败、详细结果列表）
+- 超时控制（2 个测试：超时终止、超时内完成）
+- 工作目录（1 个测试：命令在项目目录中执行）
+- 错误处理（2 个测试：空命令、projectPath 不存在）
+
+`src/tools/runTests.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/tools/runTests'`，符合预期。
+
+**GREEN 阶段**：创建 `src/tools/runTests.ts`，使用 `child_process.exec` 实现测试执行，包含输出解析功能。
+
+**遇到的问题**：
+- Windows 上 `npm test` 开销大导致解析测试超时，解决方案：解析测试改用自定义 `command` 参数（`node -e`）绕过 npm 开销
+- 正则 `Tests?:\s*(\d+)\s+passed,\s*(\d+)\s+failed` 不支持 `Tests: 5 failed, 5 total` 格式（无 passed 字段），新增 `altSummaryMatch` 和 `altPassedMatch` 正则分支
+- 工作目录测试中 npm 输出包含脚本前缀，改用自定义命令
+
+**GREEN 验证结果**：17 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/tools/runTests.ts` | 新建 | RunTests 工具实现，含测试执行、输出解析、超时控制 |
+| `tests/runTests.test.ts` | 新建 | Task 6 测试套件（17 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 6 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 6 记录 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 测试命令执行 | 默认 `npm test`，支持自定义命令 |
+| 工作目录限制 | 通过 `cwd` 选项确保命令在项目目录中运行 |
+| stdout/stderr 捕获 | 实时捕获标准输出和标准错误 |
+| 输出解析 | 解析 PASS/FAIL/SKIP 行和 Tests summary 行 |
+| 多种格式支持 | 支持 `Tests: N passed, M failed, K skipped, T total` 等多种格式 |
+| 超时控制 | 默认 30 秒，可配置 timeout，超时后自动终止 |
+| 退出码处理 | 正确捕获退出码，非零退出码标记为失败 |
+| 空命令保护 | 拒绝执行空命令 |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/writeFile.test.ts
+PASS tests/readFile.test.ts
+PASS tests/types.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 6 passed, 6 total
+Tests:       97 passed, 97 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ RunTests 作为工具系统第四个工具，符合 SPEC §3.3 定义
+- ✅ 测试套件运行，支持自定义命令
+- ✅ 输出解析：提取 PASS/FAIL/SKIP 测试结果和 summary 统计
+- ✅ 边界条件：命令执行超时（默认 30 秒，可配置）
+- ✅ 错误处理：命令失败、命令不存在、空命令、超时终止等异常正确捕获
+- ✅ 返回结构化结果（success, stdout, stderr, exitCode, summary, testResults, timedOut, error）
