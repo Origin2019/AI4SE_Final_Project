@@ -467,3 +467,82 @@ npm run build
 - ✅ 边界条件：命令执行超时（默认 30 秒，可配置）
 - ✅ 错误处理：命令失败、命令不存在、空命令、超时终止等异常正确捕获
 - ✅ 返回结构化结果（success, stdout, stderr, exitCode, summary, testResults, timedOut, error）
+
+---
+
+## Task 7 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/tools-integration.test.ts`，包含 21 个测试用例，覆盖：
+- 工具重新导出（4 个测试：readFile、writeFile、runCommand、runTests 从 index 导出并可调用）
+- 工具选择与分发（5 个测试：read/write/command/test 四种 actionType 分发、默认命令）
+- 错误传播（6 个测试：readFile 失败、writeFile 路径外、runCommand 失败、runTests 失败、未知 actionType、空 actionType）
+- 工具集成流程（4 个测试：写→读→验证、写→命令→验证、多次调用一致性、失败后仍可读）
+- 分发选项传递（2 个测试：timeout 传递、maxFileSize 传递）
+
+`src/tools/index.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/tools/index'`，符合预期。
+
+**GREEN 阶段**：创建 `src/tools/index.ts`，实现工具重新导出和统一分发层。
+
+**遇到的问题**：
+- 集成流程测试中使用了 `cat` 命令，Windows 不兼容，改用 `node -e` 跨平台方案
+
+**GREEN 验证结果**：21 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/tools/index.ts` | 新建 | 工具集成层，重新导出所有工具 + dispatchTool 分发函数 |
+| `tests/tools-integration.test.ts` | 新建 | Task 7 测试套件（21 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 7 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 7 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 合并 CURRENT_TEXT.md 信息，更新技术约定 |
+| `CURRENT_TEXT.md` | 删除 | 过期上下文文件，内容已合并到 CURRENT_CONTEXT.md |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 工具重新导出 | 统一从 index 导出所有工具函数和类型接口 |
+| 统一分发 | `dispatchTool(actionType, payload, options)` 根据 actionType 路由到对应工具 |
+| 参数映射 | 自动将 payload 字段映射到对应工具参数（filePath、content、command） |
+| 选项传递 | 统一 `ToolDispatchOptions` 自动分发到各工具的对应选项 |
+| 错误传播 | 工具执行失败的错误信息通过统一格式传播 |
+| 参数校验 | 分发前校验 payload 中必需字段（filePath、content、command） |
+| 未知类型处理 | 对未知 actionType 返回明确错误信息 |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/readFile.test.ts
+PASS tests/types.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 7 passed, 7 total
+Tests:       118 passed, 118 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ 工具系统集成层，符合 SPEC §3.3 工具系统模块定义
+- ✅ 统一分发接口，支持 read/write/command/test 四种 actionType
+- ✅ 错误传播：工具执行错误正确传递到调用方
+- ✅ 选项传递：timeout、maxFileSize、maxOutputSize、backup 等选项正确分发
+- ✅ 返回统一结果格式（success、actionType、result、error）
