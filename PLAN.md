@@ -160,26 +160,28 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Integrated tool system ready for agent use ✅
 
-### Task 8: Dangerous Command Checker
+### Task 8: Dangerous Command Checker ✅ COMPLETED
 **Goal:** Implement blacklist-based dangerous command detection with configurable rules
+**Status:** Completed 2026-07-31
 **Prerequisites:** Task 2
 **Files to modify:**
-- src/governance/dangerCommandChecker.ts (new)
-- config/defaultSecurityRules.json (new)
+- src/governance/dangerCommandChecker.ts (new) ✅
+- config/defaultSecurityRules.json (new) ✅
+- tests/dangerCommandChecker.test.ts (new) ✅
 
 **Tests to write:**
-- Blacklist pattern matching tests（默认包含系统命令、危险管道、权限修改）
-- Dangerous command detection tests
-- Edge case command validation tests
-- Configuration loading tests（内置默认+用户配置~/.coding-agent/security.json）
+- Blacklist pattern matching tests（默认包含系统命令、危险管道、权限修改） ✅
+- Dangerous command detection tests ✅
+- Edge case command validation tests ✅
+- Configuration loading tests（内置默认+用户配置~/.coding-agent/security.json） ✅
 
 **Validation method:**
-- Dangerous commands are correctly identified
-- False positives/negatives are minimized
-- Configuration is properly loaded（默认规则+用户覆盖）
+- Dangerous commands are correctly identified ✅
+- False positives/negatives are minimized ✅
+- Configuration is properly loaded（默认规则+用户覆盖） ✅
 
 **Expected output:**
-- Working dangerous command checker with configurable blacklist
+- Working dangerous command checker with configurable blacklist ✅
 
 ### Task 9: Protected File Checker
 **Goal:** Implement whitelist-based protected file validation

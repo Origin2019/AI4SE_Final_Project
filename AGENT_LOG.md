@@ -9,7 +9,8 @@
 | 执行 Agent | OpenCode (deepseek-v4-pro) | OpenCode (deepseek-v4-pro) |
 | 工作目录 | feature/core worktree | feature/core worktree |
 
----\n
+---
+
 ## Task 1 实现记录
 
 ### 1. TDD 流程
@@ -546,3 +547,171 @@ npm run build
 - ✅ 错误传播：工具执行错误正确传递到调用方
 - ✅ 选项传递：timeout、maxFileSize、maxOutputSize、backup 等选项正确分发
 - ✅ 返回统一结果格式（success、actionType、result、error）
+
+---
+
+## Task 8 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/dangerCommandChecker.test.ts`，包含 54 个测试用例，覆盖：
+- 系统级危险命令检测（10 个测试：rm -rf、rm -fr、del /f、format、dd、mkfs、fdisk、diskpart）
+- 权限修改命令检测（6 个测试：chmod、chmod -R、chown、chgrp、icacls、cacls）
+- 危险管道和重定向检测（4 个测试：管道到 rm/sudo/chmod、重定向到设备文件）
+- 系统控制与权限提升检测（7 个测试：sudo、shutdown、reboot、halt、init 0/6、fork bomb）
+- 安全命令不应被误判（8 个测试：普通 rm、del、echo、npm install、git commit、node、npm test、npm run build）
+- 边界情况（7 个测试：空命令、空白命令、匹配规则信息、大小写不敏感、子串误判、复合命令）
+- 配置加载（11 个测试：内置默认规则、系统命令检测规则、权限修改规则、管道规则、用户配置合并、规则覆盖、配置不存在、缺少 rules 字段、JSON 格式错误、用户配置使用、action 为 block）
+- 用户配置覆盖后检测行为（1 个测试）
+
+`src/governance/dangerCommandChecker.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/dangerCommandChecker'`，符合预期。
+
+**GREEN 阶段**：创建 `config/defaultSecurityRules.json` 和 `src/governance/dangerCommandChecker.ts`。
+
+**GREEN 验证结果**：54 个测试全部通过，`npm run build` 成功，全量 172 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/dangerCommandChecker.ts` | 新建 | 危险命令检查器，含黑名单匹配、配置加载、规则合并 |
+| `config/defaultSecurityRules.json` | 新建 | 默认安全规则（19 条规则） |
+| `tests/dangerCommandChecker.test.ts` | 新建 | Task 8 测试套件（54 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 8 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 8 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 黑名单正则匹配 | 19 条默认规则覆盖系统命令、危险管道、权限修改、系统控制 |
+| 配置加载 | 内置默认规则 + 用户配置文件（~/.coding-agent/security.json）合并 |
+| 规则覆盖 | 用户可以覆盖同名默认规则的 pattern 和 description |
+| 安全命令放行 | 普通 rm、del、npm、git、node 等常见命令不会被误拦截 |
+| 大小写不敏感 | 使用 `i` 标志进行正则匹配 |
+| 错误容忍 | 用户配置 JSON 格式错误、文件不存在、缺少 rules 字段时不中断 |
+| 结构化结果 | 返回 isDangerous、matchedPattern、matchedRule、matchedDescription |
+
+### 4. 默认规则覆盖
+
+| 分类 | 规则数 | 示例 |
+|------|--------|------|
+| 系统级破坏命令 | 8 | rm -rf, format, dd, mkfs, fdisk, diskpart, del /f |
+| 权限修改 | 6 | chmod, chown, chgrp, icacls, cacls, su |
+| 危险管道/重定向 | 2 | 管道到 rm/sudo, 重定向到 /dev/ |
+| 系统控制 | 1 | shutdown, reboot, halt, poweroff, init |
+| 权限提升 | 1 | sudo |
+| 拒绝服务 | 1 | fork bomb |
+
+### 5. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="dangerCommandChecker"
+```
+
+```
+PASS tests/dangerCommandChecker.test.ts
+  Task 8: Dangerous Command Checker
+    系统级危险命令检测
+      √ 应该检测 rm -rf 命令
+      √ 应该检测 rm -fr 命令
+      √ 应该检测 rm -rf 根目录
+      √ 应该检测 Windows del /f 命令
+      √ 应该检测 Windows del /F 命令
+      √ 应该检测 format 命令
+      √ 应该检测 dd 命令
+      √ 应该检测 mkfs 命令
+      √ 应该检测 fdisk 命令
+      √ 应该检测 Windows diskpart 命令
+    权限修改命令检测
+      √ 应该检测 chmod 命令
+      √ 应该检测 chmod -R 命令
+      √ 应该检测 chown 命令
+      √ 应该检测 chgrp 命令
+      √ 应该检测 Windows icacls 命令
+      √ 应该检测 Windows cacls 命令
+    危险管道和重定向检测
+      √ 应该检测管道到 rm 命令
+      √ 应该检测管道到 sudo 命令
+      √ 应该检测重定向到设备文件
+      √ 应该检测管道到 chmod 命令
+    系统控制与权限提升检测
+      √ 应该检测 sudo 命令
+      √ 应该检测 shutdown 命令
+      √ 应该检测 reboot 命令
+      √ 应该检测 halt 命令
+      √ 应该检测 init 0 命令
+      √ 应该检测 init 6 命令
+      √ 应该检测 fork bomb 模式
+    安全命令不应被误判
+      √ 普通 rm 不应该被拦截
+      √ 普通 del 不应该被拦截
+      √ echo 命令不应该被拦截
+      √ npm install 不应该被拦截
+      √ git commit 不应该被拦截
+      √ node 命令不应该被拦截
+      √ npm test 不应该被拦截
+      √ npm run build 不应该被拦截
+    边界情况
+      √ 空命令不应该被检测为危险
+      √ 空白命令不应该被检测为危险
+      √ 只有空格和换行的命令不应该被检测为危险
+      √ 应该返回匹配的规则信息
+      √ 大小写不敏感匹配
+      √ 命令中包含危险词但不是完整命令不应误判
+      √ 应该检测包含危险命令的复合命令
+    配置加载
+      √ 应该加载内置默认规则
+      √ 内置默认规则应包含系统命令检测
+      √ 内置默认规则应包含权限修改检测
+      √ 内置默认规则应包含危险管道检测
+      √ 应该加载用户配置并合并规则
+      √ 用户配置可以覆盖同名默认规则
+      √ 用户配置不存在时不影响加载默认规则
+      √ 用户配置缺少 rules 字段时不影响加载
+      √ 用户配置 JSON 格式错误时不影响加载
+      √ checkDangerousCommand 应该使用用户配置
+      √ 每条规则都应该有 action 为 block
+    用户配置覆盖后检测行为
+      √ 覆盖规则后应使用新规则检测
+
+Test Suites: 1 passed, 1 total
+Tests:       54 passed, 54 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/dangerCommandChecker.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/readFile.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 8 passed, 8 total
+Tests:       172 passed, 172 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 6. 是否满足 SPEC
+
+- ✅ 危险命令检查器，符合 SPEC §9.3.1 设计
+- ✅ 正则表达式匹配危险命令模式
+- ✅ 可配置的黑名单规则（默认包含系统级命令、危险管道命令、权限修改命令）
+- ✅ 配置加载：内置默认规则 + 用户配置文件（~/.coding-agent/security.json）
+- ✅ 基础黑名单匹配实现（本次迭代要求）
+- ✅ 安全命令（npm、git、node 等）不会被误拦截
+- ✅ 大小写不敏感匹配
+- ✅ 结构化结果返回匹配信息

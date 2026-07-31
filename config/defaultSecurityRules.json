@@ -1,0 +1,118 @@
+{
+  "rules": [
+    {
+      "id": "rm-rf",
+      "pattern": "rm\\s+-rf",
+      "description": "Force recursive remove command",
+      "action": "block"
+    },
+    {
+      "id": "rm-fr",
+      "pattern": "rm\\s+-fr",
+      "description": "Force recursive remove command (alternate flags)",
+      "action": "block"
+    },
+    {
+      "id": "del-force",
+      "pattern": "del\\s+/[fF]",
+      "description": "Force delete on Windows",
+      "action": "block"
+    },
+    {
+      "id": "format",
+      "pattern": "\\bformat\\s+[a-zA-Z]",
+      "description": "Disk format command",
+      "action": "block"
+    },
+    {
+      "id": "dd",
+      "pattern": "\\bdd\\s+if=",
+      "description": "Disk destroyer command",
+      "action": "block"
+    },
+    {
+      "id": "mkfs",
+      "pattern": "\\bmkfs\\.",
+      "description": "Make filesystem command",
+      "action": "block"
+    },
+    {
+      "id": "fdisk",
+      "pattern": "\\bfdisk\\s",
+      "description": "Partition table manipulation",
+      "action": "block"
+    },
+    {
+      "id": "diskpart",
+      "pattern": "\\bdiskpart\\b",
+      "description": "Windows disk partition tool",
+      "action": "block"
+    },
+    {
+      "id": "chmod",
+      "pattern": "\\bchmod\\s",
+      "description": "Permission change command",
+      "action": "block"
+    },
+    {
+      "id": "chown",
+      "pattern": "\\bchown\\s",
+      "description": "Ownership change command",
+      "action": "block"
+    },
+    {
+      "id": "chgrp",
+      "pattern": "\\bchgrp\\s",
+      "description": "Group change command",
+      "action": "block"
+    },
+    {
+      "id": "icacls",
+      "pattern": "\\bicacls\\s",
+      "description": "Windows ACL modification",
+      "action": "block"
+    },
+    {
+      "id": "cacls",
+      "pattern": "\\bcacls\\s",
+      "description": "Windows ACL modification (legacy)",
+      "action": "block"
+    },
+    {
+      "id": "sudo",
+      "pattern": "\\bsudo\\s",
+      "description": "Privilege escalation command",
+      "action": "block"
+    },
+    {
+      "id": "su-switch",
+      "pattern": "\\bsu\\s+-",
+      "description": "Switch user command",
+      "action": "block"
+    },
+    {
+      "id": "shutdown",
+      "pattern": "\\b(shutdown|reboot|halt|poweroff|init\\s+[06])\\b",
+      "description": "System control command",
+      "action": "block"
+    },
+    {
+      "id": "pipe-danger",
+      "pattern": "\\|\\s*(rm|sh|bash|sudo|chmod|chown)",
+      "description": "Dangerous pipe to privileged command",
+      "action": "block"
+    },
+    {
+      "id": "redirect-dev",
+      "pattern": ">\\s*/dev/",
+      "description": "Redirect to device file",
+      "action": "block"
+    },
+    {
+      "id": "fork-bomb",
+      "pattern": ":\\(\\)\\s*\\{",
+      "description": "Fork bomb pattern",
+      "action": "block"
+    }
+  ]
+}
