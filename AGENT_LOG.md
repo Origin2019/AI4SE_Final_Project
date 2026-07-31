@@ -237,3 +237,76 @@ npm run build
 - ✅ 边界条件：文件大小限制（默认 10MB，可配置）
 - ✅ 错误处理：文件不存在、权限不足、目录读取等异常正确捕获
 - ✅ 返回结构化结果（success, content, filePath, size, error）
+
+---
+
+## Task 4 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/writeFile.test.ts`，包含 18 个测试用例，覆盖：
+- 文件写入成功（6 个测试：新文件、空内容、多行内容、相对路径、自动创建目录、覆盖已存在文件）
+- 文件写入失败（1 个测试：尝试写入目录路径）
+- 路径验证（5 个测试：项目外路径、../遍历、绝对路径外部、根路径、子目录）
+- 备份功能（3 个测试：启用备份创建备份、不启用备份不创建、新文件不创建备份）
+- 内容大小限制（2 个测试：超限拒绝、等限通过）
+- 错误处理（1 个测试：权限不足，Linux only）
+
+`src/tools/writeFile.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/tools/writeFile'`，符合预期。
+
+**GREEN 阶段**：创建 `src/tools/writeFile.ts`，实现完整的 WriteFile 工具。
+
+**GREEN 验证结果**：18 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/tools/writeFile.ts` | 新建 | WriteFile 工具实现，含路径安全校验、备份功能、大小限制 |
+| `tests/writeFile.test.ts` | 新建 | Task 4 测试套件（18 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 4 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 4 记录 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 安全文件写入 | 仅允许写入项目目录内的文件 |
+| 路径遍历防护 | 解析绝对路径后验证，防止 `../` 越权 |
+| 自动创建目录 | 父目录不存在时递归创建 |
+| 备份功能 | 可选备份，写入前复制原文件到 `.backup.{timestamp}` |
+| 内容大小限制 | 默认 10MB，可配置 maxFileSize |
+| 目录写入保护 | 拒绝写入目录类型 |
+| 错误处理 | 路径越权、目录写入、权限不足、备份失败、IO异常 |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/readFile.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/project-setup.test.ts
+
+Test Suites: 4 passed, 4 total
+Tests:       70 passed, 70 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ WriteFile 作为工具系统第二个工具，符合 SPEC §3.3 定义
+- ✅ 受控的文件写入，路径验证防止越权访问
+- ✅ 边界条件：内容大小限制（默认 10MB，可配置）
+- ✅ 可选备份功能，符合 SPEC §9.3.6 回滚机制设计
+- ✅ 错误处理：路径越权、目录写入、权限不足等异常正确捕获
+- ✅ 返回结构化结果（success, filePath, size, backupPath, error）
