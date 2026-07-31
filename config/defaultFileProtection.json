@@ -1,0 +1,148 @@
+{
+  "rules": [
+    {
+      "id": "package-json",
+      "pattern": "(^|[\\\\/])package\\.json$",
+      "description": "项目包配置文件",
+      "action": "block"
+    },
+    {
+      "id": "package-lock",
+      "pattern": "(^|[\\\\/])package-lock\\.json$",
+      "description": "npm 依赖锁定文件",
+      "action": "block"
+    },
+    {
+      "id": "yarn-lock",
+      "pattern": "(^|[\\\\/])yarn\\.lock$",
+      "description": "yarn 依赖锁定文件",
+      "action": "block"
+    },
+    {
+      "id": "pnpm-lock",
+      "pattern": "(^|[\\\\/])pnpm-lock\\.yaml$",
+      "description": "pnpm 依赖锁定文件",
+      "action": "block"
+    },
+    {
+      "id": "npm-shrinkwrap",
+      "pattern": "(^|[\\\\/])npm-shrinkwrap\\.json$",
+      "description": "npm shrinkwrap 文件",
+      "action": "block"
+    },
+    {
+      "id": "gitignore",
+      "pattern": "(^|[\\\\/])\\.gitignore$",
+      "description": "Git 忽略文件",
+      "action": "block"
+    },
+    {
+      "id": "gitattributes",
+      "pattern": "(^|[\\\\/])\\.gitattributes$",
+      "description": "Git 属性文件",
+      "action": "block"
+    },
+    {
+      "id": "gitmodules",
+      "pattern": "(^|[\\\\/])\\.gitmodules$",
+      "description": "Git 子模块配置",
+      "action": "block"
+    },
+    {
+      "id": "git-dir",
+      "pattern": "(^|[\\\\/])\\.git[\\\\/]",
+      "description": "Git 版本控制目录",
+      "action": "block"
+    },
+    {
+      "id": "env-file",
+      "pattern": "(^|[\\\\/])\\.env(\\.[^\\\\/]+)?$",
+      "description": "环境变量文件",
+      "action": "block"
+    },
+    {
+      "id": "tsconfig",
+      "pattern": "(^|[\\\\/])tsconfig(\\.[^\\\\/]+)?\\.json$",
+      "description": "TypeScript 配置文件",
+      "action": "block"
+    },
+    {
+      "id": "eslintrc",
+      "pattern": "(^|[\\\\/])\\.eslintrc(\\.[^\\\\/]+)?$",
+      "description": "ESLint 配置文件",
+      "action": "block"
+    },
+    {
+      "id": "prettierrc",
+      "pattern": "(^|[\\\\/])\\.prettierrc(\\.[^\\\\/]+)?$",
+      "description": "Prettier 配置文件",
+      "action": "block"
+    },
+    {
+      "id": "jest-config",
+      "pattern": "(^|[\\\\/])jest\\.config\\.[^\\\\/]+$",
+      "description": "Jest 测试配置文件",
+      "action": "block"
+    },
+    {
+      "id": "webpack-config",
+      "pattern": "(^|[\\\\/])webpack\\.config\\.[^\\\\/]+$",
+      "description": "Webpack 构建配置文件",
+      "action": "block"
+    },
+    {
+      "id": "vite-config",
+      "pattern": "(^|[\\\\/])vite\\.config\\.[^\\\\/]+$",
+      "description": "Vite 构建配置文件",
+      "action": "block"
+    },
+    {
+      "id": "babelrc",
+      "pattern": "(^|[\\\\/])\\.babelrc(\\.json)?$",
+      "description": "Babel 配置文件",
+      "action": "block"
+    },
+    {
+      "id": "dockerfile",
+      "pattern": "(^|[\\\\/])Dockerfile(\\.[^\\\\/]+)?$",
+      "description": "Docker 构建文件",
+      "action": "block"
+    },
+    {
+      "id": "docker-compose",
+      "pattern": "(^|[\\\\/])docker-compose(\\.[^\\\\/]+)?\\.ya?ml$",
+      "description": "Docker Compose 配置",
+      "action": "block"
+    },
+    {
+      "id": "makefile",
+      "pattern": "(^|[\\\\/])Makefile$",
+      "description": "Make 构建文件",
+      "action": "block"
+    },
+    {
+      "id": "cmakelists",
+      "pattern": "(^|[\\\\/])CMakeLists\\.txt$",
+      "description": "CMake 构建配置",
+      "action": "block"
+    },
+    {
+      "id": "github-dir",
+      "pattern": "(^|[\\\\/])\\.github[\\\\/]",
+      "description": "GitHub CI/CD 配置目录",
+      "action": "block"
+    },
+    {
+      "id": "gitlab-ci",
+      "pattern": "(^|[\\\\/])\\.gitlab-ci\\.ya?ml$",
+      "description": "GitLab CI/CD 配置",
+      "action": "block"
+    },
+    {
+      "id": "jenkinsfile",
+      "pattern": "(^|[\\\\/])Jenkinsfile$",
+      "description": "Jenkins CI/CD 配置",
+      "action": "block"
+    }
+  ]
+}

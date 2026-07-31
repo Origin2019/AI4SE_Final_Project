@@ -183,25 +183,28 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Working dangerous command checker with configurable blacklist ✅
 
-### Task 9: Protected File Checker
+### Task 9: Protected File Checker ✅ COMPLETED
 **Goal:** Implement whitelist-based protected file validation
+**Status:** Completed 2026-07-31
 **Prerequisites:** Task 2
 **Files to modify:**
-- src/governance/fileProtectionChecker.ts (new)
+- src/governance/fileProtectionChecker.ts (new) ✅
+- config/defaultFileProtection.json (new) ✅
+- tests/fileProtectionChecker.test.ts (new) ✅
 
 **Tests to write:**
-- Protected file path validation tests
-- Whitelist pattern matching tests
-- Edge case file path tests
-- Configuration loading tests
+- Protected file path validation tests ✅
+- Whitelist pattern matching tests ✅
+- Edge case file path tests ✅
+- Configuration loading tests ✅
 
 **Validation method:**
-- Protected files are correctly identified
-- Invalid operations on protected files are blocked
-- Configuration is properly loaded
+- Protected files are correctly identified ✅
+- Invalid operations on protected files are blocked ✅
+- Configuration is properly loaded ✅
 
 **Expected output:**
-- Working protected file checker
+- Working protected file checker ✅
 
 ### Task 10: Human-in-the-Loop Approval (内存版本)
 **Goal:** Implement interactive approval mechanism for dangerous operations with in-memory storage

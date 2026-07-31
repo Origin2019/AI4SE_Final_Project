@@ -715,3 +715,119 @@ npm run build
 - ✅ 安全命令（npm、git、node 等）不会被误拦截
 - ✅ 大小写不敏感匹配
 - ✅ 结构化结果返回匹配信息
+
+---
+
+## Task 9 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/fileProtectionChecker.test.ts`，包含 72 个测试用例，覆盖：
+- 配置文件保护检测（18 个测试：package.json、tsconfig*.json、.eslintrc*、.prettierrc*、jest.config.*、webpack.config.*、vite.config.*、.babelrc*）
+- 依赖文件保护检测（4 个测试：package-lock.json、yarn.lock、pnpm-lock.yaml、npm-shrinkwrap.json）
+- 版本控制文件保护检测（7 个测试：.gitignore、.gitattributes、.gitmodules、.git/config、.git/HEAD、.git/objects/...、子目录.gitignore）
+- 环境变量和构建文件保护检测（14 个测试：.env*、Dockerfile*、docker-compose*、Makefile、CMakeLists.txt、.github/...、.gitlab-ci.yml、Jenkinsfile）
+- 安全文件不应被误判（9 个测试：普通源文件、测试文件、CSS、HTML、JSON、子串误判、README.md、node_modules、dist）
+- 边界情况（7 个测试：空路径、空白路径、规则信息、大小写不敏感、绝对路径、Windows 路径、相对路径）
+- 配置加载（12 个测试：内置默认规则、配置文件/版本控制/依赖/环境变量检测、用户配置合并、规则覆盖、配置不存在、缺少 rules、JSON 格式错误、用户配置使用、action 为 block）
+- 用户配置覆盖后检测行为（1 个测试）
+
+`src/governance/fileProtectionChecker.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/fileProtectionChecker'`，符合预期。
+
+**GREEN 阶段**：创建 `config/defaultFileProtection.json` 和 `src/governance/fileProtectionChecker.ts`。
+
+**GREEN 验证结果**：72 个测试全部通过，`npm run build` 成功，全量 244 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/fileProtectionChecker.ts` | 新建 | 受保护文件检查器，含白名单匹配、配置加载、规则合并 |
+| `config/defaultFileProtection.json` | 新建 | 默认受保护文件规则（24 条规则） |
+| `tests/fileProtectionChecker.test.ts` | 新建 | Task 9 测试套件（72 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 9 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 9 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 白名单正则匹配 | 24 条默认规则覆盖配置文件、依赖文件、版本控制文件、环境变量和构建文件 |
+| 路径匹配 | 支持相对路径、绝对路径、Windows 路径、任意深度嵌套路径 |
+| 配置加载 | 内置默认规则 + 用户配置文件（~/.coding-agent/fileProtection.json）合并 |
+| 规则覆盖 | 用户可以覆盖同名默认规则的 pattern 和 description |
+| 安全文件放行 | 普通源文件、测试文件、CSS、HTML、JSON 数据文件、README.md 等不会被误判 |
+| 大小写不敏感 | 使用 `i` 标志进行正则匹配，Windows 大小写不敏感路径正确匹配 |
+| 错误容忍 | 用户配置 JSON 格式错误、文件不存在、缺少 rules 字段时不中断 |
+| 结构化结果 | 返回 isProtected、matchedPattern、matchedRule、matchedDescription |
+
+### 4. 默认规则覆盖
+
+| 分类 | 规则数 | 示例 |
+|------|--------|------|
+| 项目配置文件 | 5 | package.json, tsconfig*.json, .eslintrc*, .prettierrc*, .babelrc* |
+| 构建工具配置 | 3 | webpack.config.*, vite.config.*, jest.config.* |
+| 依赖文件 | 4 | package-lock.json, yarn.lock, pnpm-lock.yaml, npm-shrinkwrap.json |
+| 版本控制文件 | 4 | .gitignore, .gitattributes, .gitmodules, .git/** |
+| 环境变量文件 | 1 | .env, .env.* |
+| 容器/CI/CD 文件 | 7 | Dockerfile*, docker-compose*, Makefile, CMakeLists.txt, .github/**, .gitlab-ci.yml, Jenkinsfile |
+
+### 5. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="fileProtectionChecker"
+```
+
+```
+PASS tests/fileProtectionChecker.test.ts
+  Task 9: Protected File Checker
+    配置文件保护检测 (18 tests)
+    依赖文件保护检测 (4 tests)
+    版本控制文件保护检测 (7 tests)
+    环境变量和构建文件保护检测 (14 tests)
+    安全文件不应被误判 (9 tests)
+    边界情况 (7 tests)
+    配置加载 (12 tests)
+    用户配置覆盖后检测行为 (1 test)
+
+Test Suites: 1 passed, 1 total
+Tests:       72 passed, 72 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/dangerCommandChecker.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/readFile.test.ts
+PASS tests/fileProtectionChecker.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 9 passed, 9 total
+Tests:       244 passed, 244 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 6. 是否满足 SPEC
+
+- ✅ 受保护文件检查器，符合 SPEC §9.3.2 设计
+- ✅ 关键配置文件识别（package.json、tsconfig、eslintrc、prettierrc 等）
+- ✅ 版本控制文件保护（.gitignore、.gitattributes、.gitmodules、.git/**）
+- ✅ 依赖文件锁定（package-lock.json、yarn.lock、pnpm-lock.yaml、npm-shrinkwrap.json）
+- ✅ 配置加载：内置默认规则 + 用户配置文件（~/.coding-agent/fileProtection.json）
+- ✅ 安全文件不会被误判（源文件、node_modules、dist 等）
+- ✅ 大小写不敏感匹配
+- ✅ 结构化结果返回匹配信息
