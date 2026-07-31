@@ -169,3 +169,71 @@ npm run build
 - ✅ HITLRequest / HITLResponse / HITLModule 接口完全匹配 SPEC §9.3.3
 - ✅ 额外添加了 Create* 类型用于对象构造的输入类型
 - ✅ 所有类型支持严格的 TypeScript 编译检查
+
+---
+
+## Task 3 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/readFile.test.ts`，包含 15 个测试用例，覆盖：
+- 文件读取成功（4 个测试：普通文件、空文件、多行文件、相对路径）
+- 文件读取失败（2 个测试：文件不存在、尝试读取目录）
+- 路径验证（5 个测试：项目外路径、../遍历、绝对路径外部、根路径、子目录）
+- 文件大小限制（3 个测试：超限拒绝、等限通过、默认10MB限制）
+- 错误处理（1 个测试：权限不足，Linux only）
+
+`src/tools/readFile.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/tools/readFile'`，符合预期。
+
+**GREEN 阶段**：创建 `src/tools/readFile.ts`，实现完整的 ReadFile 工具。
+
+**GREEN 验证结果**：15 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/tools/readFile.ts` | 新建 | ReadFile 工具实现，含路径安全校验和大小限制 |
+| `tests/readFile.test.ts` | 新建 | Task 3 测试套件（15 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 3 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 3 记录 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 安全文件读取 | 仅允许读取项目目录内的文件 |
+| 路径遍历防护 | 解析绝对路径后验证，防止 `../` 越权 |
+| 文件大小限制 | 默认 10MB，可配置 maxFileSize |
+| 目录读取保护 | 拒绝读取目录类型 |
+| 错误处理 | 文件不存在（ENOENT）、权限不足、其他IO异常 |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/readFile.test.ts
+PASS tests/project-setup.test.ts
+
+Test Suites: 3 passed, 3 total
+Tests:       52 passed, 52 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ ReadFile 作为工具系统首个工具，符合 SPEC §3.3 定义
+- ✅ 安全读取项目文件，路径验证防止越权访问
+- ✅ 边界条件：文件大小限制（默认 10MB，可配置）
+- ✅ 错误处理：文件不存在、权限不足、目录读取等异常正确捕获
+- ✅ 返回结构化结果（success, content, filePath, size, error）
