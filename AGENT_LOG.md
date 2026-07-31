@@ -718,6 +718,126 @@ npm run build
 
 ---
 
+## Task 13 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/governanceEngine.test.ts`，包含 36 个测试用例，覆盖：
+- 安全操作放行（4 个测试：安全命令、安全读文件、安全写文件、check details 完整性）
+- 危险命令拦截（4 个测试：rm -rf 拦截、sudo 拦截、check details 包含原因、非 command 类型跳过）
+- 受保护文件拦截（4 个测试：package.json 拦截、.gitignore 拦截、check details 包含原因、read 类型跳过）
+- 重试限制（3 个测试：未超限放行、超限拦截、check details 包含原因）
+- HITL 审批集成（5 个测试：安全操作不触发、危险命令触发否决、审批通过/拒绝、受保护文件触发）
+- 多检查集成（3 个测试：检查顺序、首次阻塞检查停止、重试优先于其他检查）
+- 配置传递（4 个测试：userConfigPath、timeoutOptions、retryOptions、默认值）
+- 错误处理（3 个测试：空 actionType、缺失 command、缺失 filePath）
+- 子组件访问（4 个测试：retryLimiter、timeoutController、HITLModule、共享实例）
+- 全检查类型（2 个测试：检查类型完整、安全操作全部通过）
+
+`src/governance/index.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/index'`，符合预期。
+
+**GREEN 阶段**：创建 `src/governance/index.ts`，实现治理引擎集成层。
+
+**GREEN 验证结果**：36 个测试全部通过，`npm run build` 成功，全量 383 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/index.ts` | 新建 | 治理引擎集成层，统一 orchestrator |
+| `tests/governanceEngine.test.ts` | 新建 | Task 13 测试套件（36 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 13 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 13 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 统一检查入口 | `checkAction()` 对 action 执行所有适用治理检查 |
+| 检查顺序 | retryLimit → dangerousCommand → protectedFile → HITL |
+| 早停优化 | retryLimit 超限时立即返回，不执行后续检查 |
+| 条件检查 | command 类型检查危险命令，write/delete 类型检查受保护文件 |
+| HITL 触发 | 任何检查标记为需要审批时，自动触发 HITL 审批流程 |
+| 审批结果传导 | 用户批准则 allowed=true，拒绝则 blocked=true |
+| 子组件暴露 | `getRetryLimiter()`、`getTimeoutController()`、`getHITLModule()` 供 agent loop 使用 |
+| 配置传递 | `GovernanceEngineOptions` 统一传递所有子组件配置 |
+| 结构化结果 | 返回 `GovernanceCheckResult` 含 allowed、blocked、requiresApproval、checks、approvalResult |
+
+### 4. 检查流程
+
+```
+checkAction(request)
+  ├── 验证 actionType 非空
+  ├── retryLimit 检查（canRetry?）
+  │   └── 超限 → 立即返回 blocked（不执行后续检查）
+  ├── [仅 command] dangerousCommand 检查
+  │   └── 危险 → 标记 requiresApproval
+  ├── [仅 write/delete] protectedFile 检查
+  │   └── 受保护 → 标记 requiresApproval
+  ├── [如需审批] HITL 审批
+  │   ├── 批准 → allowed=true
+  │   └── 拒绝 → blocked=true
+  └── 返回结果
+```
+
+### 5. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="governanceEngine"
+```
+
+```
+PASS tests/governanceEngine.test.ts
+  GovernanceEngine
+    checkAction - safe operations (4 tests)
+    checkAction - dangerous command (4 tests)
+    checkAction - protected file (4 tests)
+    checkAction - retry limit (3 tests)
+    checkAction - HITL approval (5 tests)
+    checkAction - multi-check integration (3 tests)
+    checkAction - configuration (4 tests)
+    checkAction - error handling (3 tests)
+    sub-component access (4 tests)
+    checkAction - all check types (2 tests)
+
+Test Suites: 1 passed, 1 total
+Tests:       36 passed, 36 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/governanceEngine.test.ts
+PASS tests/... (all 12 other suites)
+Test Suites: 13 passed, 13 total
+Tests:       383 passed, 383 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 6. 是否满足 SPEC
+
+- ✅ 治理引擎集成，符合 SPEC §3.2 设计
+- ✅ 危险命令检查（黑名单匹配）集成
+- ✅ 受保护文件验证（白名单检查）集成
+- ✅ HITL 审批流程触发集成
+- ✅ 重试次数限制集成
+- ✅ 超时控制集成（通过暴露 TimeoutController）
+- ✅ 检查按正确顺序执行
+- ✅ 早停优化（retry limit 超限时立即返回）
+- ✅ 所有安全规则通过可测试代码实现（mock promptFn 注入实现可测试 HITL）
+- ✅ 统一配置传递（GovernanceEngineOptions）
+
+---
+
 ## Task 12 实现记录
 
 ### 1. TDD 流程
