@@ -1,16 +1,16 @@
-# AGENT_LOG.md — Task 1 实现记录
+# AGENT_LOG.md — Task 1 & Task 2 实现记录
 
 ## 任务信息
 
-| 字段 | 值 |
-|------|-----|
-| Task ID | Task 1 |
-| 任务名 | Project Setup and Configuration |
-| 执行日期 | 2026-07-31 |
-| 执行 Agent | OpenCode (deepseek-v4-pro) |
-| 工作目录 | feature/core worktree |
+| 字段 | Task 1 | Task 2 |
+|------|--------|--------|
+| 任务名 | Project Setup and Configuration | Core Data Models |
+| 执行日期 | 2026-07-31 | 2026-07-31 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/core worktree | feature/core worktree |
 
-## 实现过程
+---\n
+## Task 1 实现记录
 
 ### 1. TDD 流程
 
@@ -87,3 +87,85 @@ npm run build
 - 使用 Jest + ts-jest 作为测试框架
 - 项目 TypeScript 配置为 ES2020 + commonjs 模块
 - 严格遵守 TDD 纪律：先写测试 → 确认失败 → 实现 → 确认通过
+
+---
+
+## Task 2 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/types.test.ts`，包含 23 个测试用例，覆盖：
+- RepairStatus 类型（1 个测试）
+- ActionType 类型（1 个测试）
+- GovernanceRuleType 类型（1 个测试）
+- GovernanceAction 类型（1 个测试）
+- RepairTask 接口（4 个测试：创建、状态值、必需字段、CreateRepairTask）
+- RepairAction 接口（4 个测试：创建、动作类型、必需字段、CreateRepairAction）
+- GovernanceRule 接口（3 个测试：创建、规则类型组合、必需字段）
+- HITLRequest 接口（3 个测试：创建、可选字段、actionType 值）
+- HITLResponse 接口（2 个测试：批准、拒绝）
+- HITLModule 接口（1 个测试：方法签名）
+- 类型间关联（2 个测试：RepairAction↔RepairTask、HITLRequest↔RepairAction）
+
+`src/types.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`tests/types.test.ts` 因 `TS2307: Cannot find module '../src/types'` 编译失败，符合预期。
+
+**GREEN 阶段**：创建 `src/types.ts`，实现全部类型定义。
+
+**GREEN 验证结果**：23 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/types.ts` | 新建 | 核心数据模型定义 |
+| `tests/types.test.ts` | 新建 | Task 2 测试套件 |
+| `PLAN.md` | 修改 | 标记 Task 2 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 2 记录 |
+
+### 3. 实现的数据模型
+
+| 类型 | 种类 | 说明 |
+|------|------|------|
+| `RepairStatus` | type alias | 任务状态联合类型 |
+| `ActionType` | type alias | 动作类型联合类型 |
+| `GovernanceRuleType` | type alias | 治理规则类型 |
+| `GovernanceAction` | type alias | 治理动作 |
+| `RepairTask` | interface | 修复任务实体 |
+| `CreateRepairTask` | interface | 创建任务的输入类型 |
+| `RepairAction` | interface | 修复动作实体 |
+| `CreateRepairAction` | interface | 创建动作的输入类型 |
+| `GovernanceRule` | interface | 治理规则实体 |
+| `CreateGovernanceRule` | interface | 创建规则的输入类型 |
+| `HITLRequest` | interface | HITL 审批请求 |
+| `HITLResponse` | interface | HITL 审批响应 |
+| `HITLModule` | interface | HITL 模块接口 |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/project-setup.test.ts
+
+Test Suites: 2 passed, 2 total
+Tests:       37 passed, 37 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ 修复任务 (RepairTask) 数据模型完全匹配 SPEC §6
+- ✅ 修复动作 (RepairAction) 数据模型完全匹配 SPEC §6
+- ✅ 治理规则 (GovernanceRule) 数据模型完全匹配 SPEC §6
+- ✅ HITLRequest / HITLResponse / HITLModule 接口完全匹配 SPEC §9.3.3
+- ✅ 额外添加了 Create* 类型用于对象构造的输入类型
+- ✅ 所有类型支持严格的 TypeScript 编译检查
