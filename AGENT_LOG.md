@@ -718,6 +718,149 @@ npm run build
 
 ---
 
+## Task 12 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/timeoutController.test.ts`，包含 26 个测试用例，覆盖：
+- TimeoutController 创建和初始化（4 个测试：默认参数、自定义 timeoutMs、独立实例、timeoutMs 为 0）
+- 超时执行（7 个测试：成功完成、超时返回 timedOut、durationMs 跟踪、操作名称、无操作名称、对象类型结果）
+- 资源清理（4 个测试：cancel 阻止超时、cancel 后再执行、操作完成后定时器清理、超时后定时器清理）
+- 错误处理（4 个测试：Error 抛出、非 Error 对象、null、durationMs）
+- 配置（5 个测试：TOOL_TIMEOUT_MS 环境变量、显式传入优先、无效值、负数、0）
+- 边界条件（2 个测试：多次调用独立计时、大超时值）
+
+`src/governance/timeoutController.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/timeoutController'`，符合预期。
+
+**GREEN 阶段**：创建 `src/governance/timeoutController.ts`，实现 timeout controller 模块。
+
+**遇到的问题**：
+- cancel 测试超时：初始实现中 `cancelled` 标志阻止了 promise resolve，导致 `cancel` 后函数完成时 promise 无法 resolve。修复：移除 `cancelled` 标志，`cancel()` 只清除定时器，函数正常完成仍 resolve promise。
+
+**GREEN 验证结果**：26 个测试全部通过，`npm run build` 成功，全量 347 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/timeoutController.ts` | 新建 | 超时控制器，含执行监控、超时终止、资源清理 |
+| `tests/timeoutController.test.ts` | 新建 | Task 12 测试套件（26 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 12 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 12 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 执行时间监控 | `execute(fn)` 包装异步操作，记录 `durationMs` |
+| 超时强制终止 | 使用 `Promise.race` 模式，超时后返回 timedOut 结果 |
+| 资源清理 | 操作完成或超时后自动清除定时器；`cancel()` 手动清除定时器 |
+| 操作名称 | 可选 `operationName` 参数，超时错误信息中包含操作名称 |
+| 可配置超时 | `timeoutMs` 选项（默认 30000ms），支持 `TOOL_TIMEOUT_MS` 环境变量 |
+| 独立实例 | 每次 `createTimeoutController()` 创建独立实例，多次 `execute` 调用独立计时 |
+
+### 4. 默认参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| timeoutMs | 30000 | 超时时间（毫秒） |
+
+### 5. 超时优先级
+
+| 优先级 | 来源 | 说明 |
+|--------|------|------|
+| 1 | `options.timeoutMs` | 显式传入，最高优先级 |
+| 2 | `TOOL_TIMEOUT_MS` 环境变量 | 环境变量配置 |
+| 3 | 默认值 30000ms | 硬编码默认值 |
+
+### 6. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="timeoutController"
+```
+
+```
+PASS tests/timeoutController.test.ts
+  Task 12: Timeout Controller
+    TimeoutController 创建和初始化
+      √ 应该使用默认参数创建 TimeoutController
+      √ 应该使用自定义 timeoutMs 创建
+      √ 每次调用 createTimeoutController 应创建独立实例
+      √ timeoutMs 为 0 时应该立即超时
+    超时执行
+      √ 操作在超时前完成应返回成功结果
+      √ 操作超时应返回 timedOut 结果
+      √ 超时结果应包含 durationMs
+      √ 成功结果应包含 durationMs
+      √ 操作名称应出现在超时错误信息中
+      √ 不提供操作名称时超时错误信息应正常
+      √ 异步操作返回对象类型结果
+    资源清理
+      √ cancel 应阻止超时触发
+      √ cancel 后再执行应正常工作
+      √ 操作完成后定时器应被清理
+      √ 超时后定时器应被清理
+    错误处理
+      √ 函数抛出错误应返回失败结果
+      √ 函数抛出非 Error 对象应转换为字符串
+      √ 函数抛出 null 应正常处理
+      √ 错误结果应包含 durationMs
+    配置
+      √ TOOL_TIMEOUT_MS 环境变量应作为默认值
+      √ 显式传入 timeoutMs 应优先于环境变量
+      √ TOOL_TIMEOUT_MS 为无效值时应使用默认值
+      √ TOOL_TIMEOUT_MS 为负数时应使用默认值
+      √ TOOL_TIMEOUT_MS 为 0 时应使用默认值
+    边界条件
+      √ execute 多次调用应独立计时
+      √ 大超时值应正常接受
+
+Test Suites: 1 passed, 1 total
+Tests:       26 passed, 26 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/readFile.test.ts
+PASS tests/dangerCommandChecker.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/timeoutController.test.ts
+PASS tests/hitlApproval.test.ts
+PASS tests/retryLimiter.test.ts
+PASS tests/fileProtectionChecker.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 12 passed, 12 total
+Tests:       347 passed, 347 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 7. 是否满足 SPEC
+
+- ✅ 工具超时控制器，符合 SPEC §9.3.5 设计
+- ✅ 执行时间监控（durationMs 跟踪）
+- ✅ 超时强制终止（Promise.race 模式）
+- ✅ 资源清理（定时器自动清除 + cancel 手动清除）
+- ✅ 配置化超时（timeoutMs 选项 + TOOL_TIMEOUT_MS 环境变量）
+- ✅ 所有安全规则通过可测试代码实现（纯函数，无外部依赖）
+- ✅ 独立实例设计，支持多任务并行使用
+
+---
+
 ## Task 11 实现记录
 
 ### 1. TDD 流程
