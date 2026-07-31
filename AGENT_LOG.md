@@ -718,6 +718,166 @@ npm run build
 
 ---
 
+## Task 11 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/retryLimiter.test.ts`，包含 38 个测试用例，覆盖：
+- RetryLimiter 创建和初始化（7 个测试：默认参数、自定义 maxAttempts/baseDelayMs/maxDelayMs、完整配置、独立实例、maxAttempts 为 0）
+- 重试计数（5 个测试：初始为 0、递增计数、记录原因、不传原因、多次记录顺序）
+- 限制执行（5 个测试：未达限制、达到限制、超过限制仍可记录、默认 5 次、maxAttempts=1）
+- 重置功能（5 个测试：归零计数、恢复 canRetry、清空历史、backoff 归零、完整重试周期）
+- 指数退避（10 个测试：0 次为 0、1-5 次分别对应 baseDelayMs*2^(n-1)、不超过 maxDelayMs、自定义 baseDelayMs、默认值）
+- 历史记录（3 个测试：返回副本、包含时间戳、attempt 从 1 开始）
+- 边界条件（3 个测试：负数 maxAttempts、计数与历史一致、空原因字符串）
+
+`src/governance/retryLimiter.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/retryLimiter'`，符合预期。
+
+**GREEN 阶段**：创建 `src/governance/retryLimiter.ts`，实现 retry limiter 模块。
+
+**GREEN 验证结果**：38 个测试全部通过，`npm run build` 成功，全量 321 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/retryLimiter.ts` | 新建 | 重试限制器，含计数、退避、历史记录 |
+| `tests/retryLimiter.test.ts` | 新建 | Task 11 测试套件（38 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 11 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 11 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 尝试次数控制 | `canRetry()` 检查是否达到最大尝试次数，默认 5 次 |
+| 尝试记录 | `recordAttempt(reason?)` 记录每次尝试及原因，自动递增计数 |
+| 指数退避 | `getBackoffMs()` 返回 `baseDelayMs * 2^(attemptCount-1)`，不超过 `maxDelayMs` |
+| 重置功能 | `reset()` 将计数归零并清空历史记录 |
+| 历史记录 | `getHistory()` 返回每次尝试的 `RetryRecord` 副本（attempt, timestamp, reason） |
+| 独立实例 | 每次 `createRetryLimiter()` 创建独立实例，互不干扰 |
+| 可配置参数 | maxAttempts（默认 5）、baseDelayMs（默认 1000）、maxDelayMs（默认 60000） |
+
+### 4. 默认参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| maxAttempts | 5 | 最大尝试次数 |
+| baseDelayMs | 1000 | 基准退避延迟（毫秒） |
+| maxDelayMs | 60000 | 最大退避延迟上限（毫秒） |
+
+### 5. 退避计算
+
+| 尝试次数 | 退避延迟 | 公式 |
+|----------|----------|------|
+| 0 | 0 | 特殊处理 |
+| 1 | 1000ms | baseDelayMs × 2^0 |
+| 2 | 2000ms | baseDelayMs × 2^1 |
+| 3 | 4000ms | baseDelayMs × 2^2 |
+| 4 | 8000ms | baseDelayMs × 2^3 |
+| 5 | 16000ms | baseDelayMs × 2^4 |
+| ... | min(value, maxDelayMs) | 不超过上限 |
+
+### 6. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="retryLimiter"
+```
+
+```
+PASS tests/retryLimiter.test.ts
+  Task 11: Retry Limiter
+    RetryLimiter 创建和初始化
+      √ 应该使用默认参数创建 RetryLimiter
+      √ 应该使用自定义 maxAttempts 创建
+      √ 应该使用自定义 baseDelayMs 创建
+      √ 应该使用自定义 maxDelayMs 创建
+      √ 应该使用完整自定义配置创建
+      √ 每次调用 createRetryLimiter 应创建独立实例
+      √ maxAttempts 为 0 时应该立即无法重试
+    重试计数
+      √ 初始尝试次数应为 0
+      √ 每次 recordAttempt 应递增计数
+      √ recordAttempt 应记录原因
+      √ recordAttempt 不传原因时应记录 undefined
+      √ 多次 recordAttempt 应记录正确顺序
+    限制执行
+      √ 未达到限制时 canRetry 应返回 true
+      √ 达到限制时 canRetry 应返回 false
+      √ 超过限制后 recordAttempt 仍可调用但 canRetry 返回 false
+      √ 默认 maxAttempts 为 5
+      √ maxAttempts 为 1 时第一次记录后应禁止重试
+    重置功能
+      √ reset 应将尝试次数归零
+      √ reset 后 canRetry 应恢复为 true
+      √ reset 应清空历史记录
+      √ reset 后 getBackoffMs 应返回 0
+      √ reset 后可以重新开始完整重试周期
+    指数退避
+      √ 尝试次数为 0 时 backoff 应为 0
+      √ 第 1 次尝试后 backoff 应为 baseDelayMs
+      √ 第 2 次尝试后 backoff 应为 baseDelayMs * 2
+      √ 第 3 次尝试后 backoff 应为 baseDelayMs * 4
+      √ 第 4 次尝试后 backoff 应为 baseDelayMs * 8
+      √ 第 5 次尝试后 backoff 应为 baseDelayMs * 16
+      √ backoff 不应超过 maxDelayMs
+      √ 自定义 baseDelayMs 应正确计算退避
+      √ 默认 baseDelayMs 为 1000
+      √ 默认 maxDelayMs 为 60000
+    历史记录
+      √ getHistory 应返回历史记录的副本
+      √ 历史记录应包含时间戳
+      √ 历史记录 attempt 编号应从 1 开始
+    边界条件
+      √ maxAttempts 为负数时应正常处理
+      √ recordAttempt 应始终保持历史记录与计数一致
+      √ 空原因字符串应正常记录
+
+Test Suites: 1 passed, 1 total
+Tests:       38 passed, 38 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/readFile.test.ts
+PASS tests/types.test.ts
+PASS tests/retryLimiter.test.ts
+PASS tests/dangerCommandChecker.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/hitlApproval.test.ts
+PASS tests/fileProtectionChecker.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 11 passed, 11 total
+Tests:       321 passed, 321 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 7. 是否满足 SPEC
+
+- ✅ 重试限制器，符合 SPEC §9.3.4 设计
+- ✅ 最大尝试次数控制（默认 5 次，可配置 maxAttempts）
+- ✅ 指数退避策略（baseDelayMs * 2^(n-1)，不超过 maxDelayMs）
+- ✅ 失败原因分析（recordAttempt 支持传入 reason，getHistory 返回完整历史）
+- ✅ 重置功能（reset 恢复计数和清理历史）
+- ✅ 所有安全规则通过可测试代码实现（纯函数，无外部依赖）
+- ✅ 独立实例设计，支持多任务并行使用
+
+---
+
 ## Task 10 实现记录
 
 ### 1. TDD 流程
