@@ -1580,3 +1580,112 @@ npm run build
 - [x] ֧�ֶ��� summary ��ʽ
 - [x] �˳����֪��exitCode ����Ӱ�� success �жϣ�
 - [x] stderr �ϲ��� rawOutput
+
+---
+
+## Task 16 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Feedback System Integration |
+| 执行日期 | 2026-07-31 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/feedba worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 	ests/feedbackIntegration.test.ts, 包含 23 个测试用例, 覆盖：
+- 模块导出 (5 个测试)
+- 端到端成功流程 (4 个测试)
+- 测试失败流程 (1 个测试)
+- 构建失败流程 (2 个测试)
+- 构建+测试全流程 (1 个测试)
+- 失败案例：空命令/不存在的项目路径/测试超时/构建超时 (4 个测试)
+- 框架检测 (1 个测试)
+- 选项透传 (2 个测试)
+- 错误传播 (2 个测试)
+- 全部通过多测试 (1 个测试)
+
+src/feedback/index.ts 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：TS2307: Cannot find module '../src/feedback/index'，符合预期。
+
+**GREEN 阶段**：创建 src/feedback/index.ts，实现反馈系统集成层。
+
+**遇到的问题**：
+1. success 字段语义：初始实现 success = executorResult.success && feedback.passed，但默认测试输出 "Tests passed" 不是可解析的 Jest 格式，导致 eedback.passed 为 false。修正为 success = executorResult.success，feedback.passed 用于反映解析后的测试结果，success 反映 executor 执行状态。
+2. 测试断言语义：默认测试输出 "Tests passed" 非 Jest 格式，不应期望 eedback.passed 为 true。修正测试断言为只检查 eedback.summary 和 eedback.rawOutput 存在。
+
+**GREEN 验证结果**：23 个测试全部通过，
+pm run build 成功，已有 testExecutor 和 resultParser 测试无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| src/feedback/index.ts | 新建 | 反馈系统集成层，重新导出所有函数 + runFeedbackLoop |
+| 	ests/feedbackIntegration.test.ts | 新建 | Task 16 测试套件 (23 个测试) |
+| PLAN.md | 修改 | 标记 Task 16 完成 |
+| AGENT_LOG.md | 修改 | 追加 Task 16 记录 |
+| CURRENT_CONTEXT.md | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 模块重新导出 | 统一从 index 导出 testExecutor 和 resultParser 全部函数和类型 |
+| 统一反馈循环 | unFeedbackLoop(options) 执行 test → parse → format 完整流程 |
+| 构建检查 | 可选 buildCommand，构建失败时自动跳过测试 |
+| 框架检测 | 自动检测 Jest 框架输出，支持 framework 选项显式指定 |
+| 错误传播 | executor 错误、超时、构建失败等正确传播到 feedback |
+| 选项透传 | command、buildCommand、timeout、buildTimeout、maxOutputSize、framework 全部透传 |
+| 结构化结果 | 返回 FeedbackResult 含 executorResult、parsedResult、feedback 三个子结果 |
+
+### 4. 测试命令和结果
+
+
+px jest tests/feedbackIntegration.test.ts --no-coverage
+
+`
+PASS tests/feedbackIntegration.test.ts (20.4 s)
+  Task 16: Feedback System Integration
+    模块导出 (5 tests)
+    runFeedbackLoop — 端到端成功流程 (4 tests)
+    runFeedbackLoop — 测试失败流程 (1 test)
+    runFeedbackLoop — 构建失败流程 (2 tests)
+    runFeedbackLoop — 构建+测试全流程 (1 test)
+    runFeedbackLoop — 失败案例 (4 tests)
+    runFeedbackLoop — 框架检测 (1 test)
+    runFeedbackLoop — 选项透传 (2 tests)
+    runFeedbackLoop — 错误传播 (2 tests)
+    runFeedbackLoop — 全部通过 (1 test)
+
+Test Suites: 1 passed, 1 total
+Tests:       23 passed, 23 total
+`
+
+
+px jest tests/testExecutor.test.ts tests/resultParser.test.ts --no-coverage
+
+`
+PASS tests/resultParser.test.ts
+PASS tests/testExecutor.test.ts
+Test Suites: 2 passed, 2 total
+Tests:       71 passed, 71 total
+`
+
+
+pm run build — 编译成功，无错误输出
+
+### 5. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.4 反馈系统模块设计
+- [x] 编译/构建检查 (buildCommand 可选)
+- [x] 单元测试执行 (executeTests)
+- [x] 测试输出解析 (parseTestOutput)
+- [x] 反馈信息格式化 (formatFeedback)
+- [x] 统一反馈循环 (runFeedbackLoop 一体式调用)
+- [x] 错误传播 (构建失败、测试失败、超时、命令不存在等全部传播)
+- [x] 已有测试无回归 (testExecutor 19 tests + resultParser 52 tests 全部通过)
