@@ -718,6 +718,80 @@ npm run build
 
 ---
 
+## Task 14 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Test Executor |
+| 执行日期 | 2026-07-31 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/governance worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/testExecutor.test.ts`，包含 19 个测试用例，覆盖：
+- 测试命令执行（5 个测试）
+- 输出捕获（3 个测试）
+- 错误处理（4 个测试）
+- 超时控制（2 个测试）
+- 默认命令（1 个测试）
+- 构建检查（4 个测试，含失败案例）
+
+初始 `src/feedback/testExecutor.ts` 不存在，测试运行失败，符合预期。
+
+**GREEN 阶段**：实现 `src/feedback/testExecutor.ts`：
+1. 定义 `TestExecutorOptions`、`TestExecutorResult`、`ExecutionResult` 接口
+2. 实现内部 `executeCommand` 函数，封装 `child_process.exec`
+3. 实现 `executeTests` 函数，支持可选构建命令
+4. 构建失败时跳过测试执行，返回 buildResult
+5. 空命令时返回错误
+6. 超时处理
+
+### 2. 修改文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/feedback/testExecutor.ts` | 新建 | 测试执行器实现 |
+| `tests/testExecutor.test.ts` | 新建 | 测试执行器测试（19 tests） |
+
+### 3. 测试结果
+
+```bash
+npm test -- --testPathPattern="testExecutor"
+```
+
+```
+PASS tests/testExecutor.test.ts (17.802 s)
+  Task 14: Test Executor
+    测试命令执行 (5 tests)
+    输出捕获 (3 tests)
+    错误处理 (4 tests)
+    超时控制 (2 tests)
+    默认命令 (1 test)
+    构建检查 (4 tests)
+
+Test Suites: 1 passed, 1 total
+Tests:       19 passed, 19 total
+```
+
+### 4. 遇到的问题
+
+1. **测试断言大小写问题**：错误消息为 `"Build failed: ..."`（大写 B），测试断言 `toContain('build')`（小写 b）不匹配。修复为 `toMatch(/build/i)` 使用正则大小写不敏感匹配。
+
+### 5. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.4 反馈系统模块设计
+- [x] 测试命令执行功能
+- [x] 编译/构建检查（可选的 buildCommand）
+- [x] 输出捕获（stdout/stderr）
+- [x] 超时控制
+- [x] 错误处理（空命令、不存在命令、非零退出码、路径不存在）
+- [x] 构建失败时跳过测试执行
+
+---
+
 ## Task 13 实现记录
 
 ### 1. TDD 流程
