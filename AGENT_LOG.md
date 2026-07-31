@@ -310,3 +310,79 @@ npm run build
 - ✅ 可选备份功能，符合 SPEC §9.3.6 回滚机制设计
 - ✅ 错误处理：路径越权、目录写入、权限不足等异常正确捕获
 - ✅ 返回结构化结果（success, filePath, size, backupPath, error）
+
+---
+
+## Task 5 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/runCommand.test.ts`，包含 10 个测试用例，覆盖：
+- 命令执行成功（4 个测试：stdout 捕获、stderr 捕获、退出码 0、空输出）
+- 命令执行失败（2 个测试：非零退出码、命令不存在）
+- 工作目录限制（1 个测试：命令在项目目录中执行）
+- 超时控制（2 个测试：超时终止、超时内完成）
+- 错误处理（1 个测试：空命令）
+
+`src/tools/runCommand.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/tools/runCommand'`，符合预期。
+
+**GREEN 阶段**：创建 `src/tools/runCommand.ts`，使用 `child_process.exec` 实现命令执行。
+
+**遇到的问题**：
+- Windows 平台上 `child.kill('SIGTERM')` 不生效，改用 Node.js `exec` 内置的 `timeout` 选项
+- 超时测试后 `afterEach` 清理临时目录时出现 EPERM 错误（被终止的进程仍持有文件句柄），通过在测试中添加延迟和 try/catch 重试解决
+
+**GREEN 验证结果**：10 个测试全部通过，`npm run build` 成功。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/tools/runCommand.ts` | 新建 | RunCommand 工具实现，含工作目录限制、超时控制、输出捕获 |
+| `tests/runCommand.test.ts` | 新建 | Task 5 测试套件（10 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 5 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 5 记录 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 命令执行 | 在项目目录内执行 shell 命令 |
+| 工作目录限制 | 通过 `cwd` 选项确保命令在项目目录中运行 |
+| stdout/stderr 捕获 | 实时捕获标准输出和标准错误 |
+| 超时控制 | 默认 30 秒，可配置 timeout，超时后自动终止进程 |
+| 退出码处理 | 正确捕获退出码，非零退出码标记为失败 |
+| 空命令保护 | 拒绝执行空命令 |
+| 输出大小限制 | 默认 1MB，可配置 maxOutputSize |
+
+### 4. 测试命令和结果
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/readFile.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+
+Test Suites: 5 passed, 5 total
+Tests:       80 passed, 80 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 是否满足 SPEC
+
+- ✅ RunCommand 作为工具系统第三个工具，符合 SPEC §3.3 定义
+- ✅ 受限的命令执行，工作目录限制在项目路径内
+- ✅ 边界条件：命令执行超时（默认 30 秒，可配置）
+- ✅ 错误处理：命令失败、命令不存在、超时终止等异常正确捕获
+- ✅ 返回结构化结果（success, stdout, stderr, exitCode, error, timedOut）

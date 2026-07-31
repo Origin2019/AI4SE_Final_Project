@@ -98,25 +98,27 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Working WriteFile tool with safety controls ✅
 
-### Task 5: RunCommand Tool Implementation
+### Task 5: RunCommand Tool Implementation ✅ COMPLETED
 **Goal:** Implement the RunCommand tool for restricted command execution
+**Status:** Completed 2026-07-31
 **Prerequisites:** Task 2
 **Files to modify:**
-- src/tools/runCommand.ts (new)
+- src/tools/runCommand.ts (new) ✅
+- tests/runCommand.test.ts (new) ✅
 
 **Tests to write:**
-- Command execution tests
-- Working directory restriction tests
-- Timeout enforcement tests
-- Error handling tests
+- Command execution tests ✅
+- Working directory restriction tests ✅
+- Timeout enforcement tests ✅
+- Error handling tests ✅
 
 **Validation method:**
-- Commands execute within project directory
-- Timeouts are enforced
-- Error cases are handled gracefully
+- Commands execute within project directory ✅
+- Timeouts are enforced ✅
+- Error cases are handled gracefully ✅
 
 **Expected output:**
-- Working RunCommand tool with execution controls
+- Working RunCommand tool with execution controls ✅
 
 ### Task 6: RunTests Tool Implementation
 **Goal:** Implement the RunTests tool for test suite execution
