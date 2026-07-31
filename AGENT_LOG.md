@@ -718,6 +718,161 @@ npm run build
 
 ---
 
+## Task 10 实现记录
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/hitlApproval.test.ts`，包含 39 个测试用例，覆盖：
+- HITLModule 创建和初始化（4 个测试：默认超时、自定义超时、自定义 promptFn、独立实例）
+- 审批提示和用户输入处理（11 个测试：y/Y/yes/YES 通过、n/N/no/NO 拒绝、空白/无效输入拒绝、promptFn 接收 request 参数）
+- 超时处理（7 个测试：默认 30000ms、自定义超时、超时自动拒绝并清理、环境变量 HITL_TIMEOUT_MS 配置、无效值回退默认、显式传入优先）
+- 审批状态管理（7 个测试：新模块无挂起、获取挂起列表、取消请求、取消不存在、通过/拒绝后清理、多请求跟踪）
+- 不同 actionType 审批（4 个测试：command、write、delete、other）
+- 异常处理（2 个测试：promptFn 抛出异常返回拒绝、异常后清理挂起请求）
+- TypeScript API 接口验证（4 个测试：方法签名、approved+timestamp、拒绝 reason、通过无 reason）
+
+`src/governance/hitlApproval.ts` 不存在，测试在编译阶段失败。
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/governance/hitlApproval'`，符合预期。
+
+**GREEN 阶段**：创建 `src/governance/hitlApproval.ts`，实现 HITL 审批模块。
+
+**遇到的问题**：
+- `Promise.race` 在 async 函数中 `return` 时，try-catch 无法捕获 reject。修复：`return await Promise.race(...)` 替代 `return Promise.race(...)` 使 await 展开 rejection 进入 try-catch。
+- `defaultPromptFn` 使用 `readline` 实现交互式 CLI 提示（实际使用场景），测试通过 `promptFn` 注入实现完全可控。
+
+**GREEN 验证结果**：39 个测试全部通过，`npm run build` 成功，全量 283 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/governance/hitlApproval.ts` | 新建 | HITL 审批模块，含审批流程、超时控制、状态管理、CLI 交互 |
+| `tests/hitlApproval.test.ts` | 新建 | Task 10 测试套件（39 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 10 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 10 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 审批流程 | `requestApproval(request)` 返回 `HITLResponse`，支持 Y/N 确认 |
+| 用户输入验证 | 接受 y/Y/yes/YES 为通过，n/N/no/NO 为拒绝，空白/无效输入拒绝 |
+| 超时自动拒绝 | 默认 30 秒，可通过 `timeoutMs` 选项或 `HITL_TIMEOUT_MS` 环境变量配置 |
+| 挂起请求管理 | `getPendingRequests()` 获取所有挂起请求，`cancelRequest()` 取消指定请求 |
+| CLI 交互提示 | `defaultPromptFn` 使用 readline 显示操作详情并读取用户输入 |
+| promptFn 注入 | 支持自定义 `promptFn` 用于测试，使审批逻辑完全可测试 |
+| 异常处理 | promptFn 抛出异常时自动返回拒绝并清理挂起请求 |
+| 内存存储 | 本版本使用 `Map<string, HITLRequest>` 内存存储，后续 Task 18 升级为持久化 |
+
+### 4. 超时优先级
+
+| 优先级 | 来源 | 说明 |
+|--------|------|------|
+| 1 | `options.timeoutMs` | 显式传入，最高优先级 |
+| 2 | `HITL_TIMEOUT_MS` 环境变量 | 环境变量配置 |
+| 3 | 默认值 30000ms | 硬编码默认值 |
+
+### 5. 测试命令和结果
+
+```bash
+npm test -- --testPathPattern="hitlApproval"
+```
+
+```
+PASS tests/hitlApproval.test.ts
+  Task 10: Human-in-the-Loop Approval (内存版本)
+    HITLModule 创建和初始化
+      √ 应该使用默认超时时间 30000ms 创建模块
+      √ 应该使用自定义超时时间创建模块
+      √ 应该使用自定义 promptFn 创建模块
+      √ 每次调用 createHITLModule 应创建独立实例
+    审批提示和用户输入处理
+      √ 用户输入 "y" 应该审批通过
+      √ 用户输入 "Y" 应该审批通过（大写）
+      √ 用户输入 "yes" 应该审批通过
+      √ 用户输入 "YES" 应该审批通过（大写）
+      √ 用户输入 "n" 应该拒绝
+      √ 用户输入 "N" 应该拒绝（大写）
+      √ 用户输入 "no" 应该拒绝
+      √ 用户输入 "NO" 应该拒绝（大写）
+      √ 用户输入空白应视为拒绝
+      √ 用户输入无效内容应视为拒绝
+      √ promptFn 应接收到 request 参数
+    超时处理
+      √ 默认超时时间应为 30000ms
+      √ 自定义超时时间应生效
+      √ 超时后应自动拒绝
+      √ 超时后应清理挂起的请求
+      √ 环境变量 HITL_TIMEOUT_MS 应可配置超时时间
+      √ 环境变量值无效时应使用默认超时
+      √ 显式传入 timeoutMs 应优先于环境变量
+    审批状态管理
+      √ 新模块应无挂起请求
+      √ 应能获取挂起请求列表
+      √ 应能取消挂起请求
+      √ 取消不存在的请求不应报错
+      √ 审批通过后请求应从挂起列表移除
+      √ 审批拒绝后请求应从挂起列表移除
+      √ 应能同时跟踪多个挂起请求
+    不同 actionType 的审批
+      √ command 类型应能审批
+      √ write 类型应能审批
+      √ delete 类型应能审批
+      √ other 类型应能审批
+    异常处理
+      √ promptFn 抛出异常时应返回拒绝
+      √ promptFn 抛出异常后应清理挂起请求
+    TypeScript API 接口验证
+      √ HITLModule 接口应包含所有必需方法
+      √ HITLResponse 应包含 approved 和 timestamp
+      √ 拒绝的 HITLResponse 应包含 reason
+      √ 通过的 HITLResponse 的 reason 应为 undefined
+
+Test Suites: 1 passed, 1 total
+Tests:       39 passed, 39 total
+```
+
+```bash
+npm test
+```
+
+```
+PASS tests/types.test.ts
+PASS tests/readFile.test.ts
+PASS tests/writeFile.test.ts
+PASS tests/hitlApproval.test.ts
+PASS tests/dangerCommandChecker.test.ts
+PASS tests/fileProtectionChecker.test.ts
+PASS tests/tools-integration.test.ts
+PASS tests/project-setup.test.ts
+PASS tests/runCommand.test.ts
+PASS tests/runTests.test.ts
+
+Test Suites: 10 passed, 10 total
+Tests:       283 passed, 283 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 6. 是否满足 SPEC
+
+- ✅ HITL 审批流程，符合 SPEC §9.3.3 设计
+- ✅ CLI 交互式审批提示（defaultPromptFn 使用 readline）
+- ✅ 显示待执行操作的详细信息（操作类型、描述、命令、文件路径）
+- ✅ 用户输入 Y/N 确认（支持 y/Y/yes/YES 和 n/N/no/NO）
+- ✅ 超时自动拒绝（默认 30 秒，可通过 HITL_TIMEOUT_MS 配置）
+- ✅ 审批状态管理（getPendingRequests、cancelRequest）
+- ✅ TypeScript API 接口完全匹配 SPEC 中的 HITLRequest、HITLResponse、HITLModule 定义
+- ✅ 所有安全规则通过可测试代码实现（promptFn 注入 + timeout 配置）
+- ✅ 内存版本存储（本版本），后续 Task 18 升级为持久化存储
+
+---
+
 ## Task 9 实现记录
 
 ### 1. TDD 流程

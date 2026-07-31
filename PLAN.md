@@ -206,27 +206,29 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Working protected file checker ✅
 
-### Task 10: Human-in-the-Loop Approval (内存版本)
+### Task 10: Human-in-the-Loop Approval (内存版本) ✅ COMPLETED
 **Goal:** Implement interactive approval mechanism for dangerous operations with in-memory storage
+**Status:** Completed 2026-07-31
 **Prerequisites:** Task 2
 **Files to modify:**
-- src/governance/hitlApproval.ts (new)
+- src/governance/hitlApproval.ts (new) ✅
+- tests/hitlApproval.test.ts (new) ✅
 
 **Tests to write:**
-- Approval prompt tests
-- User input validation tests
-- Timeout handling tests (默认30秒，可配置)
-- Approval state management tests
-- TypeScript API接口验证
+- Approval prompt tests ✅
+- User input validation tests ✅
+- Timeout handling tests (默认30秒，可配置) ✅
+- Approval state management tests ✅
+- TypeScript API接口验证 ✅
 
 **Validation method:**
-- Prompts are displayed correctly
-- User input is properly validated
-- Timeouts work as expected
-- API接口符合规范
+- Prompts are displayed correctly ✅
+- User input is properly validated ✅
+- Timeouts work as expected ✅
+- API接口符合规范 ✅
 
 **Expected output:**
-- Working HITL approval system with in-memory storage
+- Working HITL approval system with in-memory storage ✅
 
 ### Task 11: Retry Limiter
 **Goal:** Implement retry counting and limiting mechanism
