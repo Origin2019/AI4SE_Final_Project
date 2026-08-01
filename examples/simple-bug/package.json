@@ -1,0 +1,11 @@
+{
+  "name": "simple-bug-example",
+  "version": "1.0.0",
+  "description": "Simple bug example - Calculator with a bug in the add function",
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "complex-bug-example",
+  "version": "1.0.0",
+  "description": "Complex bug example - User management module with multiple interrelated bugs",
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

@@ -3,8 +3,8 @@
 ## 项目状态
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/cli worktree
-- **最后更新**: 2026-08-01
-- **当前任务**: Task 29 已完成，下一个 Task 30
+- **最后更新**: 2026-08-02
+- **当前任务**: Task 30 已完成，所有任务完成
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -38,11 +38,12 @@
 | 27 | Integration Testing - Basic Repair | ✅ |
 | 28 | Integration Testing - Governance | ✅ |
 | 29 | Integration Testing - Feedback Loop | ✅ |
+| 30 | Documentation and Examples | ✅ |
 
 ## 当前进度
-- **测试总数**: 893 (Task 29 新增 22 个，全部通过)
+- **测试总数**: 924 (Task 30 新增 31 个，全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 30 — Documentation and Examples
+- **所有 30 个任务全部完成**
 
 ## 关键文件
 | 文件 | 说明 |
@@ -55,11 +56,14 @@
 | `src/llm/` | LLM 抽象层（mockProvider/openaiAdapter/index） |
 | `src/agent/` | Agent 系统（actionParser/mainLoop/index） |
 | `src/cli/index.ts` | CLI 界面（parseArgs/showHelp/formatResult/run） |
-| `bin/coding-agent` | CLI 入口脚本 |
+| `docs/usage.md` | 使用文档 |
+| `examples/simple-bug/` | 简单 bug 示例项目 |
+| `examples/complex-bug/` | 复杂 bug 示例项目 |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
-| `tests/` | 29 个测试套件（871 个测试） |
+| `tests/` | 30 个测试套件（924 个测试） |
 | `tests/integration/` | 集成测试（basicRepair.test.ts、governance.test.ts、feedbackLoop.test.ts） |
+| `tests/documentation.test.ts` | 文档和示例验证测试 |
 
 ## 技术约定
 - 语言：TypeScript strict mode, ES2020, commonjs
