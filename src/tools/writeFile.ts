@@ -25,7 +25,7 @@ export async function writeFile(
 ): Promise<WriteFileResult> {
   const { projectPath, backup = false, maxFileSize = DEFAULT_MAX_FILE_SIZE } = options;
 
-  const resolvedFilePath = path.resolve(filePath);
+  const resolvedFilePath = path.resolve(projectPath, filePath);
   const resolvedProjectPath = path.resolve(projectPath);
 
   if (

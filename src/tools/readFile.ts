@@ -22,7 +22,7 @@ export async function readFile(
 ): Promise<ReadFileResult> {
   const { projectPath, maxFileSize = DEFAULT_MAX_FILE_SIZE } = options;
 
-  const resolvedFilePath = path.resolve(filePath);
+  const resolvedFilePath = path.resolve(projectPath, filePath);
   const resolvedProjectPath = path.resolve(projectPath);
 
   if (

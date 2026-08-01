@@ -872,4 +872,113 @@ npx jest --config jest.config.js
 - [x] 符合 SPEC 5.1 组件图 — LLM 抽象层隔离 Mock 和 OpenAI 兼容 API
 - [x] 统一接口支持两种 provider 无缝切换
 - [x] 错误传播正确，mock 和 openai 的异常都能正确抛出
+
+
+## Task 24 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Agent Main Loop |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写测试文件 `tests/mainLoop.test.ts`，包含 24 个测试用例，覆盖：
+- 基本循环迭代（3 个测试：完整 read→write→test→finish 流程、迭代计数递增、动作记录）
+- 停机条件（6 个测试：finish 动作、finish 但测试未通过、最大迭代次数、test 通过、test 失败继续、用户拒绝审批、超时）
+- 错误处理（4 个测试：LLM 异常、无效 JSON 继续、工具失败继续、治理拦截继续）
+- 集成测试（4 个测试：memorySystem 记录、系统提示构建、结果回灌、retry limiter 集成）
+- 边界条件（5 个测试：空输出、空白输出、默认 maxIterations、默认 timeoutMs、未指定 testCommand、多次迭代修复）
+
+**RED 验证结果**：`Cannot find module '../src/agent/mainLoop'`，符合预期。
+
+**GREEN 阶段**：创建 `src/agent/mainLoop.ts`，实现 Agent 主循环逻辑。
+
+**GREEN 验证结果**：24 个测试全部通过。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/agent/mainLoop.ts` | 新建 | Agent 主循环实现 |
+| `tests/mainLoop.test.ts` | 新建 | 24 个测试用例 |
+| `src/tools/readFile.ts` | 修改 | 修复路径解析 bug：`path.resolve(filePath)` → `path.resolve(projectPath, filePath)` |
+| `src/tools/writeFile.ts` | 修改 | 修复路径解析 bug：`path.resolve(filePath)` → `path.resolve(projectPath, filePath)` |
+| `PLAN.md` | 修改 | 标记 Task 24 完成 |
+| `AGENT_LOG.md` | 修改 | 添加 Task 24 实现记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新上下文 |
+
+### 3. 核心实现
+
+**主循环接口**：
+```typescript
+interface MainLoopOptions {
+  projectPath: string;
+  failingTestOutput: string;
+  llmProvider: LLMProvider;
+  governanceEngine: GovernanceEngine;
+  memorySystem: MemorySystem;
+  maxIterations?: number;    // 默认 10
+  taskDescription?: string;
+  timeoutMs?: number;         // 默认 300000
+  testCommand?: string;
+}
+
+interface MainLoopResult {
+  success: boolean;
+  status: MainLoopStatus;
+  iterations: number;
+  taskId: string;
+  actions: RepairAction[];
+  error?: string;
+}
+```
+
+**主循环流程**：
+1. 构建系统提示（包含项目路径、失败测试信息、任务描述）
+2. 循环迭代：
+   - 检查超时
+   - 调用 LLM 获取响应
+   - 解析动作为结构化指令
+   - 处理 finish 动作（运行测试验证）
+   - 治理引擎检查（危险命令、文件保护、HITL 审批、重试限制）
+   - 分发工具执行
+   - 记录动作到 RepairAction
+   - 记录重试尝试
+   - 将执行结果回灌到对话消息
+   - 检查测试通过
+3. 停机条件：测试通过、finish 动作、最大迭代次数、用户拒绝、超时
+
+### 4. 测试过程
+
+```bash
+npx jest --config jest.config.js --testPathPattern="mainLoop" --forceExit
+# Test Suites: 1 passed, 1 total
+# Tests: 24 passed, 24 total
+```
+
+```bash
+npx jest --config jest.config.js --testPathPattern="readFile|writeFile|tools" --forceExit
+# Test Suites: 3 passed, 3 total
+# Tests: 54 passed, 54 total (回归验证，修复后无影响)
+```
+
+### 5. 遇到的问题
+
+1. **readFile/writeFile 路径解析 bug**：原实现使用 `path.resolve(filePath)` 解析相对于 CWD，而不是相对于 `projectPath`。当 LLM 返回相对路径（如 `src/app.js`）时，解析到 CWD 而非项目目录，导致工具在项目目录外操作失败。修复为 `path.resolve(projectPath, filePath)`。  
+
+2. **超时测试**：`timeoutMs: 1` 时，mock LLM 同步返回速度太快（< 1ms），超时检查未触发。解决：将 timeout 检查改为 `>=` 并在测试中使用延迟 LLM。
+
+3. **全量测试超时**：部分测试运行 `npm test` 子进程，在全量测试并行时超时。解决：`mainLoop.test.ts` 增加 `jest.setTimeout(30000)`。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.1 — Agent 主循环：收集上下文、调用 LLM、解析动作、分发执行、回灌结果、停机条件
+- [x] 停机条件完整：测试通过、最大迭代、用户拒绝、超时、finish 动作
+- [x] 集成所有系统模块：LLM 抽象层、治理引擎、工具系统、反馈系统、记忆系统、动作解析器
+- [x] 对话历史正确回灌，工具执行结果反馈给 LLM
 - [x] 接口兼容，两种 provider 返回结构和行为一致
