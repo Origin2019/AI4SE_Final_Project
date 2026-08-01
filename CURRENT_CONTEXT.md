@@ -3,8 +3,8 @@
 ## 项目状态
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/feedba worktree
-- **最后更新**: 2026-07-31
-- **当前任务**: Task 16 已完成，下一个 Task 17
+- **最后更新**: 2026-08-01
+- **当前任务**: Task 17 已完成，下一个 Task 18
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -25,11 +25,12 @@
 | 14 | Test Executor | ✅ |
 | 15 | Result Parser | ✅ |
 | 16 | Feedback System Integration | ✅ |
+| 17 | Repair History | ✅ |
 
 ## 当前进度
-- **测试总数**: 477 (全部通过)
+- **测试总数**: 510 (全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 17 — Repair History
+- **下一个任务**: Task 18 — Configuration Manager and HITL Persistence
 
 ## 关键文件
 | 文件 | 说明 |
@@ -49,9 +50,10 @@
 | `src/feedback/index.ts` | **反馈系统集成层**（统一导出 + runFeedbackLoop） |
 | `src/feedback/testExecutor.ts` | 测试执行器（构建检查 + 测试执行 + 输出捕获） |
 | `src/feedback/resultParser.ts` | 结果解析器（Jest 输出解析 + 反馈格式化 + 框架检测） |
+| `src/memory/repairHistory.ts` | **修复历史模块**（持久化存储 + 检索 + 过滤 + 按状态/任务ID查询） |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
-| `tests/` | 16 个测试套件 |
+| `tests/` | 17 个测试套件 |
 
 ## 技术约定
 - 语言：TypeScript strict mode, ES2020, commonjs
