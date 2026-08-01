@@ -256,7 +256,131 @@ npm run build
 - [x] 数据迁移（内存数据到持久化）
 - [x] 向后兼容（不传 hitlHistory 时 HITL 模块行为不变）
 
-## Task 19 实现记录
+## Task 20 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Mock LLM Provider |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：先编写测试文件 `tests/mockProvider.test.ts`，包含 29 个测试用例，覆盖：
+- MockLLMProvider 创建和初始化（3 个测试：基本创建、带默认响应、独立实例）
+- 基本 chat 功能（4 个测试：默认响应、LLMResponse 格式、只有 system 消息、空消息数组）
+- 场景管理（6 个测试：addScenario、未匹配返回默认、多场景顺序匹配、removeScenario、removeScenario 不存在、clearScenarios）
+- 确定性行为（3 个测试：相同输入相同输出、多次无场景调用、setDefaultResponse 确定性）
+- 错误模拟（4 个测试：setShouldError(true)、恢复、默认错误消息、错误模式下忽略场景）
+- 调用跟踪（5 个测试：getCallCount 初始、递增、getCallHistory 初始、调用记录、resetCallTracking）
+- 边界条件（4 个测试：长消息、大量消息、match 收到完整消息、match 异常表现为不匹配）
+
+**RED 验证结果**：`Cannot find module '../src/llm/mockProvider'`，符合预期。
+
+**GREEN 阶段**：创建 `src/llm/mockProvider.ts`，实现 Mock LLM Provider。
+
+**GREEN 验证结果**：29 个测试全部通过，构建成功，全量 642 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/llm/mockProvider.ts` | 新建 | Mock LLM Provider，支持场景匹配、确定性响应、错误模拟、调用跟踪 |
+| `tests/mockProvider.test.ts` | 新建 | Task 20 测试套件（29 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 20 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 20 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 场景匹配 | `addScenario` 添加预定义场景，`match` 函数匹配消息返回响应 |
+| 场景管理 | `addScenario`/`removeScenario`/`clearScenarios` 完整 CRUD |
+| 确定性响应 | 相同输入 + 相同场景 → 相同输出，无随机性 |
+| 错误模拟 | `setShouldError` 控制是否抛出错误，可自定义错误消息 |
+| 调用跟踪 | `getCallCount` 计数、`getCallHistory` 历史记录、`resetCallTracking` 重置 |
+| 默认响应 | 可配置默认响应，无场景匹配时返回 |
+| 工厂函数 | `createMockLLMProvider(options?)` 创建实例 |
+| 独立实例 | 每次调用工厂函数创建全新独立实例 |
+| 容错 | match 函数抛出异常时表现为不匹配，不影响整体流程 |
+
+### 4. 测试命令和结果
+
+```bash
+npx jest tests/mockProvider.test.ts --no-coverage
+```
+
+```
+PASS tests/mockProvider.test.ts
+  Task 20: Mock LLM Provider
+    MockLLMProvider 创建和初始化
+      √ 应该能创建 MockLLMProvider 实例
+      √ 应该能创建带默认响应的实例
+      √ 每次调用 createMockLLMProvider 应创建独立实例
+    基本 chat 功能
+      √ 无场景时应返回默认响应
+      √ 应返回 LLMResponse 格式的响应
+      √ 应处理只有 system 消息的情况
+      √ 应处理空消息数组
+    场景管理
+      √ addScenario 应能添加场景并匹配
+      √ 未匹配任何场景时应返回默认响应
+      √ 多个场景应按添加顺序匹配（第一个匹配获胜）
+      √ removeScenario 应移除指定场景
+      √ removeScenario 不存在的场景不应报错
+      √ clearScenarios 应清空所有场景
+    确定性行为
+      √ 相同输入应返回相同输出
+      √ 多次调用无场景的相同输入应返回相同默认响应
+      √ setDefaultResponse 后的默认响应应是确定的
+    错误模拟
+      √ setShouldError(true) 后 chat 应抛出错误
+      √ setShouldError(false) 后应恢复正常
+      √ setShouldError 不传 message 时应使用默认错误消息
+      √ 错误模式下场景仍应被忽略（直接抛出错误）
+    调用跟踪
+      √ getCallCount 应返回 0 初始值
+      √ 每次 chat 调用后 getCallCount 应递增
+      √ getCallHistory 应返回初始空数组
+      √ getCallHistory 应返回所有调用记录
+      √ resetCallTracking 应重置计数和历史
+    边界条件
+      √ 应处理非常长的消息内容
+      √ 应处理大量消息
+      √ match 函数应收到完整的消息列表
+      √ match 抛出异常时应表现为不匹配
+
+Test Suites: 1 passed, 1 total
+Tests:       29 passed, 29 total
+```
+
+```bash
+npx jest --no-coverage
+# Test Suites: 21 passed, 21 total
+# Tests:       642 passed, 642 total
+```
+
+```bash
+npx tsc --noEmit
+# 编译成功，无错误输出
+```
+
+### 5. 遇到的问题
+
+无严重问题。测试文件中因 `r` 参数隐式 `any` 类型导致 TS7006 错误，添加显式类型 `LLMResponse` 后解决。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.1 Agent 主循环模块 — 调用 LLM 生成修复方案
+- [x] 符合 SPEC 8.2 LLM 接口 — 为后续 OpenAI 兼容适配器提供统一接口基础
+- [x] 确定性行为 — 相同输入返回相同输出
+- [x] 错误模拟 — 支持注入错误用于测试
+- [x] 调用跟踪 — 支持验证 Agent 调用 LLM 的次数和内容
+- [x] 符合 SPEC 10.3 机制演示要求 — mock LLM 下治理护栏拦截演示
 
 ### 任务信息
 
