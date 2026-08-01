@@ -8,6 +8,7 @@ import {
   HITLResponse,
   HITLModuleOptions,
 } from '../src/governance/hitlApproval';
+import { createHITLHistory, HITLHistory } from '../src/memory/hitlHistory';
 
 describe('Task 10: Human-in-the-Loop Approval (内存版本)', () => {
   let tempDir: string;
@@ -456,6 +457,238 @@ describe('Task 10: Human-in-the-Loop Approval (内存版本)', () => {
       });
       const result = await hitl.requestApproval(makeRequest());
       expect(result.reason).toBeUndefined();
+    });
+  });
+
+  // ============================================================
+  // HITL 持久化存储测试 (Task 18.3)
+  // ============================================================
+  describe('HITL 持久化存储', () => {
+    let tempDir: string;
+    let historyPath: string;
+    let hitlHistory: HITLHistory;
+
+    beforeEach(() => {
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hitl-persist-test-'));
+      historyPath = path.join(tempDir, 'hitl-history.json');
+      hitlHistory = createHITLHistory({ storagePath: historyPath });
+    });
+
+    afterEach(() => {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // harmless
+      }
+    });
+
+    it('应该能创建带 hitlHistory 的 HITL 模块', () => {
+      const hitl = createHITLModule({ hitlHistory });
+      expect(hitl).toBeDefined();
+      expect(hitl.requestApproval).toBeDefined();
+    });
+
+    it('审批通过后应持久化到历史记录', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      const req = makeRequest({
+        actionId: 'persist-approve',
+        actionType: 'command',
+        description: '测试持久化通过',
+        command: 'npm test',
+      });
+      const result = await hitl.requestApproval(req);
+      expect(result.approved).toBe(true);
+
+      const entries = await hitlHistory.getEntries();
+      expect(entries).toHaveLength(1);
+      expect(entries[0].actionId).toBe('persist-approve');
+      expect(entries[0].actionType).toBe('command');
+      expect(entries[0].description).toBe('测试持久化通过');
+      expect(entries[0].command).toBe('npm test');
+      expect(entries[0].approved).toBe(true);
+      expect(entries[0].reason).toBeUndefined();
+      expect(entries[0].timestamp).toBeInstanceOf(Date);
+    });
+
+    it('审批拒绝后应持久化到历史记录', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => 'n',
+        hitlHistory,
+      });
+      const req = makeRequest({
+        actionId: 'persist-reject',
+        actionType: 'write',
+        description: '测试持久化拒绝',
+        filePath: '/project/important.ts',
+      });
+      const result = await hitl.requestApproval(req);
+      expect(result.approved).toBe(false);
+
+      const entries = await hitlHistory.getEntries();
+      expect(entries).toHaveLength(1);
+      expect(entries[0].actionId).toBe('persist-reject');
+      expect(entries[0].approved).toBe(false);
+      expect(entries[0].reason).toBe('用户拒绝');
+      expect(entries[0].filePath).toBe('/project/important.ts');
+    });
+
+    it('审批超时后应持久化拒绝记录', async () => {
+      const hitl = createHITLModule({
+        timeoutMs: 50,
+        promptFn: async () => new Promise(() => {}),
+        hitlHistory,
+      });
+      const req = makeRequest({
+        actionId: 'persist-timeout',
+        actionType: 'command',
+        description: '超时测试',
+      });
+      const result = await hitl.requestApproval(req);
+      expect(result.approved).toBe(false);
+
+      const entries = await hitlHistory.getEntries();
+      expect(entries).toHaveLength(1);
+      expect(entries[0].actionId).toBe('persist-timeout');
+      expect(entries[0].approved).toBe(false);
+      expect(entries[0].reason).toContain('超时');
+    });
+
+    it('promptFn 异常时应持久化记录', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => {
+          throw new Error('数据库连接失败');
+        },
+        hitlHistory,
+      });
+      const req = makeRequest({
+        actionId: 'persist-error',
+        actionType: 'other',
+        description: '异常测试',
+      });
+      const result = await hitl.requestApproval(req);
+      expect(result.approved).toBe(false);
+
+      const entries = await hitlHistory.getEntries();
+      expect(entries).toHaveLength(1);
+      expect(entries[0].actionId).toBe('persist-error');
+      expect(entries[0].approved).toBe(false);
+      expect(entries[0].reason).toContain('数据库连接失败');
+    });
+
+    it('多条审批记录应全部持久化', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      await hitl.requestApproval(makeRequest({ actionId: 'a-1', description: '第一次' }));
+      await hitl.requestApproval(makeRequest({ actionId: 'a-2', description: '第二次' }));
+      await hitl.requestApproval(makeRequest({ actionId: 'a-3', description: '第三次' }));
+
+      expect(await hitlHistory.getCount()).toBe(3);
+      const entries = await hitlHistory.getEntries();
+      expect(entries.map(e => e.actionId)).toEqual(['a-1', 'a-2', 'a-3']);
+    });
+
+    it('不传 hitlHistory 时不应报错', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => 'y',
+      });
+      const result = await hitl.requestApproval(makeRequest({ actionId: 'no-persist' }));
+      expect(result.approved).toBe(true);
+    });
+
+    it('持久化后 detail 字段应正确保存', async () => {
+      const hitl = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      const req = makeRequest({
+        actionId: 'detail-test',
+        details: { env: 'production', user: 'admin', level: 3 },
+      });
+      await hitl.requestApproval(req);
+
+      const entries = await hitlHistory.getEntries();
+      expect(entries[0].details).toEqual({ env: 'production', user: 'admin', level: 3 });
+    });
+  });
+
+  // ============================================================
+  // 数据迁移测试 (内存数据到持久化)
+  // ============================================================
+  describe('数据迁移 (内存到持久化)', () => {
+    let tempDir: string;
+    let historyPath: string;
+    let hitlHistory: HITLHistory;
+
+    beforeEach(() => {
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hitl-migration-test-'));
+      historyPath = path.join(tempDir, 'hitl-history.json');
+      hitlHistory = createHITLHistory({ storagePath: historyPath });
+    });
+
+    afterEach(() => {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // harmless
+      }
+    });
+
+    it('纯内存模块的结果可通过新持久化模块加载', async () => {
+      const memoryHitl = createHITLModule({
+        promptFn: async () => 'y',
+      });
+      const req = makeRequest({
+        actionId: 'migrate-1',
+        actionType: 'command',
+        description: '原内存记录',
+      });
+      const result = await memoryHitl.requestApproval(req);
+      expect(result.approved).toBe(true);
+
+      const persistHitl = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      await persistHitl.requestApproval(makeRequest({
+        actionId: 'migrate-2',
+        actionType: 'write',
+        description: '新持久化记录',
+      }));
+
+      expect(await hitlHistory.getCount()).toBe(1);
+      const entries = await hitlHistory.getEntries();
+      expect(entries[0].actionId).toBe('migrate-2');
+      expect(entries[0].description).toBe('新持久化记录');
+    });
+
+    it('迁移后新实例可以加载持久化数据', async () => {
+      const hitl1 = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      await hitl1.requestApproval(makeRequest({
+        actionId: 'migrate-a',
+        description: '第一次',
+      }));
+
+      const hitl2 = createHITLModule({
+        promptFn: async () => 'y',
+        hitlHistory,
+      });
+      await hitl2.requestApproval(makeRequest({
+        actionId: 'migrate-b',
+        description: '第二次',
+      }));
+
+      expect(await hitlHistory.getCount()).toBe(2);
+      const entries = await hitlHistory.getEntries();
+      expect(entries[0].actionId).toBe('migrate-a');
+      expect(entries[1].actionId).toBe('migrate-b');
     });
   });
 });

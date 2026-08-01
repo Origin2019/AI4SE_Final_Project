@@ -379,31 +379,32 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Working repair history system ✅
 
-### Task 18: Configuration Manager and HITL Persistence
+### Task 18: Configuration Manager and HITL Persistence ✅ COMPLETED
 **Goal:** Implement persistent configuration storage and upgrade HITL to persistent storage
+**Status:** Completed 2026-08-01
 **Prerequisites:** Task 2, Task 10
 **Files to modify:**
-- src/memory/configManager.ts (new)
-- src/governance/hitlApproval.ts (update to use persistent storage)
-- src/memory/hitlHistory.ts (new)
+- src/memory/configManager.ts (new) ✅
+- src/memory/hitlHistory.ts (new) ✅
+- src/governance/hitlApproval.ts (update to use persistent storage) ✅
 
 **Tests to write:**
-- Configuration loading tests
-- Configuration saving tests
-- Default values tests
-- Error handling tests
-- HITL persistence tests (读写~/.coding-agent/hitl-history.json)
-- Data migration tests (内存数据到持久化)
+- Configuration loading tests ✅
+- Configuration saving tests ✅
+- Default values tests ✅
+- Error handling tests ✅
+- HITL persistence tests (读写~/.coding-agent/hitl-history.json) ✅
+- Data migration tests (内存数据到持久化) ✅
 
 **Validation method:**
-- Configuration is correctly loaded and saved
-- Default values are applied correctly
-- HITL记录持久化存储和检索正常
-- Error cases are handled gracefully
+- Configuration is correctly loaded and saved ✅
+- Default values are applied correctly ✅
+- HITL记录持久化存储和检索正常 ✅
+- Error cases are handled gracefully ✅
 
 **Expected output:**
-- Working configuration management system
-- HITL系统升级为持久化存储
+- Working configuration management system ✅
+- HITL系统升级为持久化存储 ✅
 
 ### Task 19: Memory System Integration
 **Goal:** Combine memory components into unified system

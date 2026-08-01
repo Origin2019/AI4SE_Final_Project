@@ -1,10 +1,12 @@
 import { HITLRequest, HITLResponse, HITLModule } from '../types';
+import { HITLHistory } from '../memory/hitlHistory';
 
 export type { HITLRequest, HITLResponse, HITLModule } from '../types';
 
 export interface HITLModuleOptions {
   timeoutMs?: number;
   promptFn?: (request: HITLRequest) => Promise<string>;
+  hitlHistory?: HITLHistory;
 }
 
 interface HITLModuleInternal extends HITLModule {
@@ -65,10 +67,30 @@ function defaultPromptFn(request: HITLRequest): Promise<string> {
 export function createHITLModule(options?: HITLModuleOptions): HITLModuleInternal {
   const timeoutMs = resolveTimeoutMs(options);
   const promptFn = options?.promptFn ?? defaultPromptFn;
+  const hitlHistory = options?.hitlHistory;
   const pendingRequests = new Map<string, HITLRequest>();
 
   function normalizeInput(input: string): string {
     return input.trim().toLowerCase();
+  }
+
+  async function persistResponse(request: HITLRequest, response: HITLResponse): Promise<void> {
+    if (!hitlHistory) return;
+    try {
+      await hitlHistory.addEntry({
+        actionId: request.actionId,
+        actionType: request.actionType,
+        description: request.description,
+        command: request.command,
+        filePath: request.filePath,
+        details: request.details,
+        approved: response.approved,
+        reason: response.reason,
+        timestamp: response.timestamp,
+      });
+    } catch {
+      // 持久化失败静默处理
+    }
   }
 
   const module: HITLModuleInternal = {
@@ -79,11 +101,13 @@ export function createHITLModule(options?: HITLModuleOptions): HITLModuleInterna
         const timeoutPromise = new Promise<HITLResponse>((resolve) => {
           setTimeout(() => {
             pendingRequests.delete(request.actionId);
-            resolve({
+            const response: HITLResponse = {
               approved: false,
               reason: `审批超时 (${timeoutMs}ms)`,
               timestamp: new Date(),
-            });
+            };
+            persistResponse(request, response);
+            resolve(response);
           }, timeoutMs);
         });
 
@@ -100,14 +124,18 @@ export function createHITLModule(options?: HITLModuleOptions): HITLModuleInterna
           };
         });
 
-        return await Promise.race([promptPromise, timeoutPromise]);
+        const response = await Promise.race([promptPromise, timeoutPromise]);
+        await persistResponse(request, response);
+        return response;
       } catch (error) {
         pendingRequests.delete(request.actionId);
-        return {
+        const response: HITLResponse = {
           approved: false,
           reason: `审批异常: ${error instanceof Error ? error.message : String(error)}`,
           timestamp: new Date(),
         };
+        await persistResponse(request, response);
+        return response;
       }
     },
 

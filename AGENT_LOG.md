@@ -1789,3 +1789,161 @@ npm run build
 - [x] 存储失败降级（持久化失败不影响内存数据）
 - [x] 数据持久化跨实例恢复
 - [x] 错误处理（无效 JSON、文件不存在、无效路径）
+
+---
+
+## Task 18 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Configuration Manager and HITL Persistence |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**子任务 18.1: Configuration Manager**
+
+**RED 阶段**：编写 `tests/configManager.test.ts`，包含 34 个测试用例，覆盖：
+- ConfigManager 创建和初始化（4 个测试）
+- 配置加载（3 个测试）
+- 配置保存（4 个测试）
+- 默认值（2 个测试）
+- get/set 操作（7 个测试）
+- reset 重置（4 个测试）
+- 错误处理（5 个测试）
+- 边界条件（5 个测试）
+
+`src/memory/configManager.ts` 不存在，测试编译失败。
+
+**RED 验证结果**：`Cannot find module '../src/memory/configManager'`，符合预期。
+
+**GREEN 阶段**：创建 `src/memory/configManager.ts`，实现配置管理器。
+
+**GREEN 验证结果**：34 个测试全部通过。
+
+**子任务 18.2: HITL History**
+
+**RED 阶段**：编写 `tests/hitlHistory.test.ts`，包含 37 个测试用例，覆盖：
+- HITLHistory 创建和初始化（4 个测试）
+- 历史记录添加（6 个测试）
+- 历史记录检索（11 个测试）
+- 数据持久化（7 个测试）
+- 清空功能（4 个测试）
+- 错误处理（3 个测试）
+- 边界条件（2 个测试）
+
+`src/memory/hitlHistory.ts` 不存在，测试编译失败。
+
+**RED 验证结果**：`Cannot find module '../src/memory/hitlHistory'`，符合预期。
+
+**GREEN 阶段**：创建 `src/memory/hitlHistory.ts`，实现 HITL 历史持久化。
+
+**GREEN 验证结果**：37 个测试全部通过。
+
+**子任务 18.3: HITL Approval 持久化升级**
+
+**RED 阶段**：在 `tests/hitlApproval.test.ts` 新增 12 个测试用例，覆盖：
+- HITL 持久化存储（8 个测试：创建带 hitlHistory 的模块、审批通过/拒绝/超时/异常持久化、多条记录、不传 hitlHistory 不报错、details 字段保存）
+- 数据迁移（2 个测试：纯内存模块结果可通过新持久化模块加载、迁移后新实例可加载持久化数据）
+
+`HITLModuleOptions` 中不存在 `hitlHistory` 属性，测试编译失败。
+
+**RED 验证结果**：`TS2353: 'hitlHistory' does not exist in type 'HITLModuleOptions'`，符合预期。
+
+**GREEN 阶段**：更新 `src/governance/hitlApproval.ts`：
+1. 在 `HITLModuleOptions` 中添加 `hitlHistory?: HITLHistory` 可选属性
+2. 导入 `HITLHistory` 类型
+3. 添加 `persistResponse()` 内部函数
+4. 在 `requestApproval` 的三个分支（正常、超时、异常）中调用 `persistResponse`
+
+**GREEN 验证结果**：新增 12 个测试全部通过，原有 37 个测试无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/memory/configManager.ts` | 新建 | 配置管理器，支持 load/save/get/set/getDefaults/reset |
+| `src/memory/hitlHistory.ts` | 新建 | HITL 历史持久化，支持 addEntry/getEntries/getEntry/getEntriesByApproval/getEntriesByActionType/clear |
+| `src/governance/hitlApproval.ts` | 修改 | 添加 hitlHistory 可选依赖，审批结果自动持久化 |
+| `tests/configManager.test.ts` | 新建 | Task 18.1 测试套件（34 个测试） |
+| `tests/hitlHistory.test.ts` | 新建 | Task 18.2 测试套件（37 个测试） |
+| `tests/hitlApproval.test.ts` | 修改 | 新增持久化存储和迁移测试（12 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 18 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 18 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+**configManager**:
+| 功能 | 说明 |
+|------|------|
+| 配置加载 | `load()` 从 `~/.coding-agent/config.json` 加载配置 |
+| 配置保存 | `save(config)` 持久化配置到文件 |
+| 默认值 | `getDefaults()` 返回预定义默认值（timeoutMs: 30000, maxRetries: 3, maxFileSize: 10MB, commandTimeout: 30000, outputLimit: 1MB, hitlTimeoutMs: 30000） |
+| 单项存取 | `get(key)` / `set(key, value)` 读写单个配置项 |
+| 重置 | `reset()` 清空所有配置并持久化 |
+| 索引签名 | 支持任意 `[key: string]: unknown` 扩展字段 |
+| 错误容忍 | 无效 JSON/非对象 JSON/数组 JSON 返回空配置；无效路径不抛异常 |
+| 自动创建目录 | 存储目录不存在时递归创建 |
+
+**hitlHistory**:
+| 功能 | 说明 |
+|------|------|
+| 记录添加 | `addEntry(entry)` 添加 HITL 审批记录并持久化 |
+| 记录检索 | `getEntries()` 返回所有记录副本 |
+| 按 actionId 查询 | `getEntry(actionId)` 返回最新匹配记录 |
+| 按批准状态过滤 | `getEntriesByApproval(approved)` 过滤 |
+| 按操作类型过滤 | `getEntriesByActionType(actionType)` 过滤 |
+| 清空 | `clear()` 清空所有记录 |
+| 计数 | `getCount()` 返回记录总数 |
+| JSON 持久化 | 默认路径 `~/.coding-agent/hitl-history.json`，可配置 |
+| Date 序列化 | ISO 8601 格式存储，反序列化恢复为 Date |
+
+**hitlApproval 持久化升级**:
+| 功能 | 说明 |
+|------|------|
+| 可选依赖注入 | `hitlHistory` 通过 `HITLModuleOptions` 注入，不传时不启用持久化 |
+| 自动持久化 | 每次 `requestApproval` 完成后自动写入历史记录 |
+| 全分支覆盖 | 审批通过、用户拒绝、超时、异常四个分支全部持久化 |
+| 错误容忍 | 持久化失败静默处理，不影响审批流程 |
+| 向后兼容 | 不传 `hitlHistory` 时行为与原来完全一致 |
+
+### 4. 测试命令和结果
+
+```bash
+npx jest tests/configManager.test.ts tests/hitlHistory.test.ts tests/hitlApproval.test.ts --no-coverage --forceExit
+```
+
+```
+PASS tests/hitlApproval.test.ts (5.482 s)
+PASS tests/configManager.test.ts (5.643 s)
+PASS tests/hitlHistory.test.ts (5.737 s)
+
+Test Suites: 3 passed, 3 total
+Tests:       120 passed, 120 total
+```
+
+```bash
+npm run build
+# 编译成功，无错误输出
+```
+
+### 5. 遇到的问题
+
+无严重问题。Jest 在包含超时测试（never-resolving promise）的 suites 中报告 "A worker process has failed to exit gracefully"，这是预期行为，使用 `--forceExit` 解决。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.5 记忆系统模块设计 — 配置持久化
+- [x] 符合 SPEC 9.3.3 HITL 审批设计 — 审批状态持久化记录（存储在 `~/.coding-agent/hitl-history.json`）
+- [x] 符合 SPEC 7.1 凭据设计 — 配置存储在 `~/.coding-agent/` 目录
+- [x] JSON 文件存储，无外部依赖
+- [x] 存储失败降级（持久化失败不影响内存数据和审批流程）
+- [x] 数据持久化跨实例恢复
+- [x] 错误处理（无效 JSON、文件不存在、无效路径）
+- [x] 数据迁移（内存数据到持久化）
+- [x] 向后兼容（不传 hitlHistory 时 HITL 模块行为不变）
