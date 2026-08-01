@@ -4,7 +4,7 @@
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/memory worktree
 - **最后更新**: 2026-08-01
-- **当前任务**: Task 22 已完成，下一个 Task 23
+- **当前任务**: Task 23 已完成，下一个 Task 24
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -31,11 +31,12 @@
 | 20 | Mock LLM Provider | ✅ |
 | 21 | OpenAI-Compatible LLM Adapter | ✅ |
 | 22 | LLM Abstraction Layer | ✅ |
+| 23 | Agent Action Parser | ✅ |
 
 ## 当前进度
-- **测试总数**: 699 (698 通过，1 个预先存在的 feedbackIntegration 超时问题)
+- **测试总数**: 724 (全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 23 — Agent Action Parser
+- **下一个任务**: Task 24 — Agent Main Loop
 
 ## 关键文件
 | 文件 | 说明 |
@@ -62,9 +63,10 @@
 | `src/llm/mockProvider.ts` | Mock LLM Provider（确定性响应、场景匹配、错误模拟、调用跟踪） |
 | `src/llm/openaiAdapter.ts` | **OpenAI 兼容 LLM 适配器**（chat、getModel、setModel、多供应商支持、超时控制） |
 | `src/llm/index.ts` | **LLM 抽象层**（统一 LLMProvider 接口 + 工厂函数 + 重新导出所有 LLM 组件） |
+| `src/agent/actionParser.ts` | **Agent 动作解析器**（解析 LLM 响应为结构化动作，支持 read/write/command/test/finish） |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
-| `tests/` | 23 个测试套件 |
+| `tests/` | 24 个测试套件 |
 
 ## 技术约定
 - 语言：TypeScript strict mode, ES2020, commonjs
