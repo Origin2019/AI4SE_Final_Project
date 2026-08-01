@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Coding Agent Harness - Test-driven Bug Repair Agent",
   "main": "dist/index.js",
+  "bin": {
+    "coding-agent": "bin/coding-agent"
+  },
   "scripts": {
     "build": "tsc",
     "test": "jest --config jest.config.js"
