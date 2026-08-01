@@ -501,3 +501,164 @@ npx tsc --noEmit
 - [x] 数据持久化跨实例恢复
 - [x] 数据隔离（三个子系统使用独立文件）
 - [x] 错误处理（自动创建目录、无效路径容错）
+
+## Task 20 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Mock LLM Provider |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写 `tests/mockProvider.test.ts`，包含 24 个测试用例。
+
+**GREEN 阶段**：创建 `src/llm/mockProvider.ts`，实现 mock LLM provider。
+
+**GREEN 验证结果**：24 个测试全部通过，全量 618 个测试通过。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/llm/mockProvider.ts` | 新建 | Mock LLM Provider（确定性响应、场景匹配、错误模拟、调用跟踪） |
+| `tests/mockProvider.test.ts` | 新建 | Task 20 测试套件（24 个测试） |
+
+### 3. 是否满足 SPEC
+
+- [x] 实现 LLMMessage 和 LLMResponse 接口
+- [x] 确定性行为（相同输入相同输出）
+- [x] 场景匹配机制
+- [x] 错误模拟支持
+- [x] 调用跟踪
+
+---
+
+## Task 21 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | OpenAI-Compatible LLM Adapter |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写 `tests/openaiAdapter.test.ts`，包含 35 个测试用例，覆盖：
+- 创建和初始化（4 个测试：创建实例、默认模型、自定义模型、setModel）
+- API 调用格式化（6 个测试：默认 baseURL、自定义 baseURL、HTTP 方法/请求头、请求体 model+messages、assistant 角色消息、setModel 后使用新模型）
+- 响应解析（4 个测试：OpenAI 格式解析、LLMResponse 格式、多 choices 取第一个、空字符串）
+- 错误处理（14 个测试：无 API key、空字符串 key、网络错误、HTTP 401、HTTP 429、HTTP 500、状态码包含、空 choices、无 choices 字段、content 为 null/content 为数字、缺少 message 字段、JSON 格式错误、超时）
+- 认证（4 个测试：options apiKey、环境变量回退、options 优先、都无抛出错误）
+- 边界条件（3 个测试：空消息数组、长消息、大量消息）
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/llm/openaiAdapter'`，符合预期。
+
+**GREEN 阶段**：实现 `src/llm/openaiAdapter.ts`。
+
+**GREEN 验证结果**：35 个测试全部通过，全量 677 个测试通过无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/llm/openaiAdapter.ts` | 新建 | OpenAI 兼容 LLM 适配器（chat、getModel、setModel） |
+| `tests/openaiAdapter.test.ts` | 新建 | Task 21 测试套件（35 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 21 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 21 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| API 调用格式化 | 将 LLMMessage[] 转换为 OpenAI chat/completions 请求格式 |
+| 响应解析 | 解析 OpenAI 响应，提取 choices[0].message.content |
+| 多供应商支持 | 可配置 baseURL（默认 https://api.openai.com/v1） |
+| 模型配置 | 可配置 model（默认 gpt-4），支持 setModel 动态切换 |
+| API Key 管理 | 支持 options 传入或环境变量 OPENAI_API_KEY，options 优先 |
+| 超时控制 | 可配置 timeout（默认 30s），通过 AbortController 实现 |
+| 错误处理 | 分类处理：认证失败(401)、速率限制(429)、API 错误(5xx)、超时、格式错误 |
+| fetch 注入 | 支持 fetchFn 注入用于测试，生产环境使用 globalThis.fetch |
+
+### 4. 测试命令及结果
+
+```bash
+npx jest --config jest.config.js --testPathPattern="openaiAdapter"
+```
+
+```
+PASS tests/openaiAdapter.test.ts
+  Task 21: OpenAI-Compatible LLM Adapter
+    创建和初始化
+      √ 应该能创建 OpenAIAdapter 实例
+      √ 默认模型应为 gpt-4
+      √ 应支持自定义模型
+      √ setModel 应更新模型
+    API 调用格式化
+      √ 应使用正确的默认 baseURL
+      √ 应支持自定义 baseURL
+      √ 应设置正确的 HTTP 方法和请求头
+      √ 请求体应包含 model 和 messages
+      √ 应支持 assistant 角色的消息
+      √ setModel 后应使用新模型
+    响应解析
+      √ 应正确解析 OpenAI 响应格式
+      √ 应返回 LLMResponse 格式（含 role 和 content）
+      √ 应处理多 choices 返回（取第一个）
+      √ 应处理空字符串响应
+    错误处理
+      √ 无 API key 时应抛出错误
+      √ 空字符串 API key 时应抛出错误
+      √ fetch 网络错误时应抛出
+      √ HTTP 401 应抛出认证错误
+      √ HTTP 429 应抛出速率限制错误
+      √ HTTP 500 应抛出 API 错误
+      √ HTTP 错误响应中应包含状态码
+      √ 响应无 choices 时应抛出错误
+      √ 响应无 choices 字段时应抛出错误
+      √ 响应 content 为 null 时应抛出错误
+      √ 响应 content 为数字时应抛出错误
+      √ 响应缺少 message 字段时应抛出错误
+      √ 响应 JSON 格式错误时应抛出
+      √ timeout 后应抛出超时错误
+    认证
+      √ 应使用 options 中的 apiKey
+      √ options 中无 apiKey 时应回退到环境变量
+      √ options apiKey 应优先于环境变量
+      √ 无 apiKey（options 和 env 都无）时应抛出错误
+    边界条件
+      √ 应处理空消息数组
+      √ 应处理非常长的消息内容
+      √ 应处理大量消息
+
+Test Suites: 1 passed, 1 total
+Tests: 35 passed, 35 total
+```
+
+```bash
+npx jest --config jest.config.js
+# Test Suites: 22 passed, 22 total
+# Tests: 677 passed, 677 total
+```
+
+### 5. 遇到的问题
+
+1. **超时测试失败**：最初使用 `jest.useFakeTimers()` 时，mock fetch 内部使用 `setTimeout` 模拟 abort，但适配器自身的超时也使用 `setTimeout`，导致适配器的超时先触发而非 mock 的 abort。修复方法：让 mock fetch 监听 `AbortSignal` 的 abort 事件，当适配器超时调用 `controller.abort()` 时自动触发 AbortError。
+
+2. **TypeScript fetch 类型**：tsconfig 的 `lib: ["ES2020"]` 不包含 fetch 类型。解决方案：定义自定义 `FetchFn` 类型，通过 `globalThis` 访问原生 fetch，并通过 `fetchFn` 参数注入用于测试。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 8.2 OpenAI 兼容 API 设计 — 支持多供应商
+- [x] 标准化接口，与 MockLLMProvider 的 chat 方法签名兼容
+- [x] API key 通过环境变量/options 管理，永不硬编码
+- [x] 错误处理完善（认证、速率限制、超时、格式错误）
+- [x] 超时控制（默认 30s，可配置）

@@ -4,7 +4,7 @@
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/memory worktree
 - **最后更新**: 2026-08-01
-- **当前任务**: Task 20 已完成，下一个 Task 21
+- **当前任务**: Task 21 已完成，下一个 Task 22
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -29,11 +29,12 @@
 | 18 | Configuration Manager and HITL Persistence | ✅ |
 | 19 | Memory System Integration | ✅ |
 | 20 | Mock LLM Provider | ✅ |
+| 21 | OpenAI-Compatible LLM Adapter | ✅ |
 
 ## 当前进度
-- **测试总数**: 642 (全部通过)
+- **测试总数**: 677 (全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 21 — OpenAI-Compatible LLM Adapter
+- **下一个任务**: Task 22 — LLM Abstraction Layer
 
 ## 关键文件
 | 文件 | 说明 |
@@ -57,7 +58,8 @@
 | `src/memory/configManager.ts` | **配置管理器**（load/save/get/set/getDefaults/reset，默认路径 ~/.coding-agent/config.json） |
 | `src/memory/hitlHistory.ts` | **HITL 历史持久化**（addEntry/getEntries/getEntry/getEntriesByApproval/getEntriesByActionType/clear） |
 | `src/memory/index.ts` | **Memory System 集成层**（统一 createMemorySystem 工厂 + 重新导出所有组件） |
-| `src/llm/mockProvider.ts` | **Mock LLM Provider**（确定性响应、场景匹配、错误模拟、调用跟踪） |
+| `src/llm/mockProvider.ts` | Mock LLM Provider（确定性响应、场景匹配、错误模拟、调用跟踪） |
+| `src/llm/openaiAdapter.ts` | **OpenAI 兼容 LLM 适配器**（chat、getModel、setModel、多供应商支持、超时控制） |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
 | `tests/` | 22 个测试套件 |
