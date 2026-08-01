@@ -4,7 +4,7 @@
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/cli worktree
 - **最后更新**: 2026-08-01
-- **当前任务**: Task 26 已完成，下一个 Task 27
+- **当前任务**: Task 27 已完成，下一个 Task 28
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -35,11 +35,12 @@
 | 24 | Agent Main Loop | ✅ |
 | 25 | Agent Integration | ✅ |
 | 26 | CLI Interface | ✅ |
+| 27 | Integration Testing - Basic Repair | ✅ |
 
 ## 当前进度
-- **测试总数**: 803 (Task 26 新增 41 个，全部通过)
+- **测试总数**: 831 (Task 27 新增 28 个，全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 27 — Integration Testing - Basic Repair
+- **下一个任务**: Task 28 — Integration Testing - Governance
 
 ## 关键文件
 | 文件 | 说明 |
@@ -55,7 +56,7 @@
 | `bin/coding-agent` | **CLI 入口脚本** |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
-| `tests/` | 27 个测试套件（803 个测试） |
+| `tests/` | 28 个测试套件（831 个测试） |
 
 ## 技术约定
 - 语言：TypeScript strict mode, ES2020, commonjs

@@ -575,24 +575,25 @@ Based on the finalized SPEC.md, this plan outlines the implementation of a Codin
 **Expected output:**
 - Functional command-line interface ✅
 
-### Task 27: Integration Testing - Basic Repair
+### Task 27: Integration Testing - Basic Repair ✅ COMPLETED
 **Goal:** Test complete system with basic repair scenarios
+**Status:** Completed 2026-08-01
 **Prerequisites:** Tasks 1-26
 **Files to modify:**
-- tests/integration/basicRepair.test.ts (new)
+- tests/integration/basicRepair.test.ts (new) ✅
 
 **Tests to write:**
-- End-to-end repair scenario tests
-- Mock LLM integration tests
-- Basic governance tests
+- End-to-end repair scenario tests ✅
+- Mock LLM integration tests ✅
+- Basic governance tests ✅
 
 **Validation method:**
-- Complete workflows function correctly
-- Mock LLM provides deterministic behavior
-- Basic governance rules are enforced
+- Complete workflows function correctly ✅
+- Mock LLM provides deterministic behavior ✅
+- Basic governance rules are enforced ✅
 
 **Expected output:**
-- Basic integration test suite
+- Basic integration test suite ✅
 
 ### Task 28: Integration Testing - Governance
 **Goal:** Test governance mechanisms with various scenarios

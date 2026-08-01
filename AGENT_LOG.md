@@ -409,3 +409,115 @@ npm run build
 - [x] 符合 SPEC 7.1 — API Key 掩码显示（末4位）和隐藏输入
 - [x] 完整的帮助文本和错误提示
 - [x] 退出码约定（成功 0，失败 1）
+
+---
+
+## Task 27 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Integration Testing - Basic Repair |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/cli worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写测试文件 `tests/integration/basicRepair.test.ts`，包含 28 个测试用例，覆盖：
+- 端到端修复场景（4 个测试：完整 read→write→test→finish 流程、修复失败项目、多次尝试修复、test 成功后停止）
+- Mock LLM 集成（4 个测试：系统提示传递、顺序响应、错误捕获、无效 JSON 解析）
+- 基本治理（6 个测试：危险命令拦截、危险命令批准通过、受保护文件拦截、非保护文件通过、正常 read 通过、retryLimiter 上限）
+- 停机条件（4 个测试：最大迭代次数、超时、finish 且测试通过、finish 但测试未通过）
+- 反馈系统集成（3 个测试：test 执行结果、失败测试反馈、finish 触发验证）
+- 记忆系统集成（3 个测试：taskId 生成、动作关联 taskId、动作元数据完整性）
+- 边界条件（4 个测试：空失败输出、空白输出、默认 maxIterations、并发修复不干扰）
+
+**RED 验证结果**：文件不存在，`Cannot find module`，符合预期。
+
+**GREEN 阶段**：所有 28 个测试通过，无需修改源码（纯集成测试）。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `tests/integration/basicRepair.test.ts` | 新建 | Task 27 集成测试套件（28 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 27 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 27 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 端到端修复 | 通过 createAgent 集成所有组件，mock LLM 驱动完整修复流程 |
+| Mock LLM 集成 | 验证系统提示构建、顺序响应、错误捕获、无效 JSON 处理 |
+| 治理集成 | 验证危险命令拦截、受保护文件保护、HITL 审批、retryLimiter |
+| 停机条件 | 验证所有停机条件：测试通过、最大迭代、超时、finish、用户拒绝 |
+| 反馈系统 | 验证 test 执行、结果反馈、finish 触发测试验证 |
+| 记忆系统 | 验证 taskId 生成、动作关联、元数据完整性 |
+| 边界条件 | 空输入、默认值、并发安全 |
+
+### 4. 测试命令及结果
+
+```bash
+npx jest --config jest.config.js --testMatch="**/integration/basicRepair.test.ts" --no-coverage
+```
+
+```
+PASS tests/integration/basicRepair.test.ts
+  Task 27: Integration Testing - Basic Repair
+    端到端修复场景
+      √ 应完成完整的修复流程：read → write → test → finish（测试通过）
+      √ 应修复失败测试项目：read → write(修复) → test（通过）
+      √ 应处理需要多次尝试的修复：read多次 → write → test
+      √ test动作成功后应停止（无需finish动作）
+    Mock LLM 集成
+      √ 应正确调用 Mock LLM 并传递系统提示
+      √ 应支持顺序返回多个不同响应的 Mock LLM
+      √ Mock LLM 抛出错误应被正确捕获
+      √ Mock LLM 返回无效JSON应被解析器处理并继续循环
+    基本治理
+      √ 危险命令应被治理引擎拦截（HITL拒绝后停止）
+      √ 危险命令用户批准后应继续执行
+      √ 受保护文件写入应被治理引擎拦截
+      √ 非保护文件写入应直接通过治理检查
+      √ 正常read命令应通过所有治理检查
+      √ retryLimiter达到上限后应停止
+    停机条件
+      √ 达到最大迭代次数应停止
+      √ 超时应停止
+      √ LLM返回finish动作且测试通过应停止
+      √ LLM返回finish但测试未通过应返回finish_action状态
+    反馈系统集成
+      √ test动作执行后应正确运行测试并返回结果
+      √ 失败测试应被正确捕获并反馈
+      √ finish动作应触发测试验证
+    记忆系统集成
+      √ 应生成唯一的 taskId
+      √ 所有动作应关联到同一个 taskId
+      √ 每个动作应有完整的元数据
+    边界条件
+      √ 空失败测试输出应正常处理
+      √ 只有空白的失败测试输出应正常处理
+      √ 默认maxIterations（10）应正常工作
+      √ 多次并发修复不应相互干扰
+
+Test Suites: 1 passed, 1 total
+Tests: 28 passed, 28 total
+```
+
+### 5. 遇到的问题
+
+无。纯集成测试，已有源码无需修改，直接通过。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.1 — Agent 主循环：端到端修复流程验证
+- [x] 符合 SPEC 3.2 — 治理引擎：危险命令检查、文件保护、HITL 审批、重试限制
+- [x] 符合 SPEC 3.3 — 工具系统：read、write、command、test 四种工具集成
+- [x] 符合 SPEC 3.4 — 反馈系统：测试执行、结果反馈
+- [x] 符合 SPEC 3.5 — 记忆系统：修复任务记录
+- [x] 符合 SPEC 5.2 — 数据流：输入→分析→治理→执行→验证→输出
+- [x] Mock LLM 确定性行为演示
