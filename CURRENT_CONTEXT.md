@@ -4,7 +4,7 @@
 - **项目**: Coding Agent Harness (AI4SE Final Project)
 - **工作目录**: feature/memory worktree
 - **最后更新**: 2026-08-01
-- **当前任务**: Task 24 已完成，下一个 Task 25
+- **当前任务**: Task 25 已完成，下一个 Task 26
 
 ## 已完成任务
 | Task | 名称 | 状态 |
@@ -33,11 +33,12 @@
 | 22 | LLM Abstraction Layer | ✅ |
 | 23 | Agent Action Parser | ✅ |
 | 24 | Agent Main Loop | ✅ |
+| 25 | Agent Integration | ✅ |
 
 ## 当前进度
-- **测试总数**: 748 (24 新增，全部通过)
+- **测试总数**: 762 (Task 25 新增 14 个，全部通过)
 - **构建状态**: 成功
-- **下一个任务**: Task 25 — Agent Integration
+- **下一个任务**: Task 26 — CLI Interface
 
 ## 关键文件
 | 文件 | 说明 |
@@ -66,9 +67,10 @@
 | `src/llm/index.ts` | **LLM 抽象层**（统一 LLMProvider 接口 + 工厂函数 + 重新导出所有 LLM 组件） |
 | `src/agent/actionParser.ts` | **Agent 动作解析器**（解析 LLM 响应为结构化动作，支持 read/write/command/test/finish） |
 | `src/agent/mainLoop.ts` | **Agent 主循环**（系统提示构建、LLM 调用、动作解析、治理检查、工具分发、结果回灌、停机控制） |
+| `src/agent/index.ts` | **Agent 集成层**（统一导出 + createAgent 工厂函数，集成所有系统组件） |
 | `config/defaultSecurityRules.json` | 默认安全规则配置 |
 | `config/defaultFileProtection.json` | 默认受保护文件规则配置 |
-| `tests/` | 25 个测试套件 |
+| `tests/` | 26 个测试套件 |
 
 ## 技术约定
 - 语言：TypeScript strict mode, ES2020, commonjs

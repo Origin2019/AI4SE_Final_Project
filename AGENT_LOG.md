@@ -1,5 +1,101 @@
 
 
+## Task 25 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Agent Integration |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/memory worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写测试文件 `tests/agentIntegration.test.ts`，包含 14 个测试用例，覆盖：
+- Agent 初始化（4 个测试：createAgent 返回 AgentSystem、run 返回 MainLoopResult、选项传递、失败项目）
+- 系统集成（5 个测试：governance 引擎、LLM provider、memory 系统、retry limiter、feedback 系统）
+- 错误处理（3 个测试：LLM 调用失败、默认选项、finish 但测试失败）
+- 重新导出验证（2 个测试：runMainLoop、parseAction）
+
+**RED 验证结果**：`TS2307: Cannot find module '../src/agent'`，符合预期。
+
+**GREEN 阶段**：创建 `src/agent/index.ts`，实现 Agent 集成层。
+
+**GREEN 验证结果**：14 个测试全部通过，`npm run build` 成功，已有 24 个 mainLoop 测试无回归。
+
+### 2. 创建/修改的文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `src/agent/index.ts` | 新建 | Agent 集成层，统一导出 + createAgent 工厂函数 |
+| `tests/agentIntegration.test.ts` | 新建 | Task 25 测试套件（14 个测试） |
+| `PLAN.md` | 修改 | 标记 Task 25 完成 |
+| `AGENT_LOG.md` | 修改 | 追加 Task 25 记录 |
+| `CURRENT_CONTEXT.md` | 修改 | 更新进度和关键文件 |
+
+### 3. 实现的功能
+
+| 功能 | 说明 |
+|------|------|
+| 统一导出 | 重新导出 runMainLoop、parseAction 及相关类型 |
+| AgentSystem 接口 | `run(): Promise<MainLoopResult>` 统一运行接口 |
+| createAgent 工厂 | 接收所有依赖，返回即用 Agent 系统 |
+| 依赖注入 | LLMProvider、GovernanceEngine、MemorySystem 通过 options 注入 |
+| 选项透传 | projectPath、failingTestOutput、maxIterations、taskDescription、timeoutMs、testCommand 全部透传 |
+
+### 4. 测试命令及结果
+
+```bash
+npx jest tests/agentIntegration.test.ts
+```
+
+```
+PASS tests/agentIntegration.test.ts
+  Task 25: Agent Integration
+    Agent 初始化
+      √ createAgent 应返回 AgentSystem 对象
+      √ run 方法应返回 Promise<MainLoopResult>
+      √ 应正确存储和传递所有选项
+      √ 应能处理失败测试项目
+    系统集成
+      √ Agent 应正确集成 governance 引擎
+      √ Agent 应正确集成 LLM provider
+      √ Agent 应正确集成 memory 系统
+      √ Agent 应正确集成 retry limiter
+      √ Agent 应正确集成 feedback 系统（finish 动作触发测试验证）
+    错误处理
+      √ LLM 调用失败应返回 error 状态
+      √ 默认选项应正确设置
+      √ finish 动作但测试失败应返回 finish_action 状态
+    重新导出验证
+      √ 应重新导出 runMainLoop
+      √ 应重新导出 parseAction
+
+Test Suites: 1 passed, 1 total
+Tests: 14 passed, 14 total
+```
+
+```bash
+npx tsc --noEmit
+# 编译成功，无错误输出
+```
+
+### 5. 遇到的问题
+
+无。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 5.1 组件图 — Agent 主循环集成 LLM 抽象层、治理引擎、工具系统、反馈系统、记忆系统
+- [x] 符合 SPEC 3.1 — Agent 主循环模块完整集成
+- [x] 统一接口，createAgent 工厂创建即用 Agent 系统
+- [x] 依赖注入设计，所有外部依赖通过 options 传入
+- [x] 错误传播正确，LLM 异常、治理拦截、测试失败等都能正确传播
+
+---
+
 ## Task 23 实现记录
 
 ### 任务信息
