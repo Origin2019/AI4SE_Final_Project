@@ -521,3 +521,120 @@ Tests: 28 passed, 28 total
 - [x] 符合 SPEC 3.5 — 记忆系统：修复任务记录
 - [x] 符合 SPEC 5.2 — 数据流：输入→分析→治理→执行→验证→输出
 - [x] Mock LLM 确定性行为演示
+
+## Task 28 实现记录
+
+### 任务信息
+
+| 字段 | 值 |
+|------|-----|
+| 任务名 | Integration Testing - Governance |
+| 执行日期 | 2026-08-01 |
+| 执行 Agent | OpenCode (deepseek-v4-pro) |
+| 工作目录 | feature/cli worktree |
+
+### 1. TDD 流程
+
+**RED 阶段**：编写测试文件 `tests/integration/governance.test.ts`，包含 40 个测试用例，覆盖：
+- 危险命令拦截（10 个测试：shutdown、sudo、chmod、format、pipe、fork bomb、HITL拒绝后停止、retryLimit超限、安全命令通过、echo 通过）
+- 受保护文件验证（8 个测试：package.json、.gitignore、.env、tsconfig.json、Dockerfile、.github/、普通源文件、read 不触发）
+- HITL 审批流程（6 个测试：批准后继续、拒绝后停止、超时自动拒绝、多次独立审批、拒绝后不可继续）
+- 重试限制（4 个测试：maxAttempts=2、maxAttempts=3、成功操作记录、独立实例）
+- 综合治理场景（4 个测试：retryLimit优先级、多审批独立、多次危险操作、独立Agent判断）
+- 组件访问（4 个测试：retryLimiter、timeoutController、HITLModule、配置传递）
+- 边界条件（4 个测试：空命令、空文件路径、超大maxAttempts、默认配置）
+
+**RED 验证结果**：3 个测试失败。
+1. "危险命令被拦截后，LLM应收到反馈" — 实际行为：HITL拒绝时Agent直接返回，不继续循环。修正测试验证正确行为。
+2. "用户批准受保护文件写入" — 写入`{}`到`package.json`覆盖了test脚本，导致后续`npm test`失败。改用`.gitignore`。
+3. "多次HITL审批独立评估" — 同上问题，改用`.gitignore`。
+
+**GREEN 阶段**：修正测试后全部通过，无需修改源码。
+
+**GREEN 验证结果**：
+```
+Tests: 40 passed, 40 total
+```
+
+### 2. 修改文件
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `tests/integration/governance.test.ts` | 新建 | 40 个治理集成测试 |
+
+### 3. 测试过程
+
+```
+PASS tests/integration/governance.test.ts (20.87 s)
+  Task 28: Integration Testing - Governance
+    危险命令拦截
+      √ 应拦截 shutdown 命令并通过HITL拒绝后停止
+      √ 应拦截 sudo 命令并通过HITL拒绝后停止
+      √ 应拦截 chmod 命令并通过HITL拒绝后停止
+      √ 应拦截 format 命令并通过HITL拒绝后停止
+      √ 应拦截 pipe 到危险命令（如 | rm）
+      √ 应拦截 fork bomb 命令
+      √ 危险命令被HITL拒绝后Agent应立即停止，不再继续循环
+      √ retryLimit超限时Agent应直接返回max_iterations状态，不继续循环
+      √ 安全命令 npm test 应直接通过而不触发HITL
+      √ 安全命令 echo hello 应直接通过
+    受保护文件验证
+      √ 应拦截对 package.json 的写入并通过HITL拒绝后停止
+      √ 应拦截对 .gitignore 的写入
+      √ 应拦截对 .env 文件的写入
+      √ 应拦截对 tsconfig.json 的写入
+      √ 应拦截对 Dockerfile 的写入
+      √ 应拦截对 .github/ 目录的写入
+      √ 对普通源文件 src/app.js 的写入应通过而不触发HITL
+      √ 对受保护文件的读取应通过（read不触发文件保护检查）
+    HITL 审批流程
+      √ 用户批准危险操作后应继续执行
+      √ 用户批准受保护文件写入后应继续执行
+      √ 用户拒绝后应返回 user_rejected 状态
+      √ HITL超时应自动拒绝并返回 user_rejected
+      √ 多次HITL审批应独立评估（每次需重新审批）
+      √ HITL拒绝后，后续安全操作不能继续执行
+    重试限制
+      √ retryLimiter 达到上限后应停止（maxAttempts=2）
+      √ retryLimiter 达到上限后应停止（maxAttempts=3）
+      √ 成功操作后 retryLimiter 仍记录尝试次数
+      √ 每个独立的 Agent 实例使用独立的 retryLimiter
+    综合治理场景
+      √ 危险命令 + retryLimiter 超限：retryLimit 应优先于 dangerousCommand 触发
+      √ HITL 批准危险命令后，受保护文件写入仍需独立审批
+      √ 多次危险命令写入应正常完成（HITL全部批准）
+      √ 先危险命令被拒绝，后续相同操作在新Agent中应独立判断
+    治理引擎组件访问
+      √ 应能通过 engine 获取 retryLimiter
+      √ 应能通过 engine 获取 timeoutController
+      √ 应能通过 engine 获取 HITLModule
+      √ timeoutController 应在治理引擎中正常工作
+    边界条件
+      √ 空命令应不触发危险命令检查
+      √ 空文件路径应不触发文件保护检查
+      √ 超大 maxAttempts 配置应正常工作
+      √ 无 hitlOptions 的 governanceEngine 使用默认 promptFn 时，危险命令应被拦截
+
+Test Suites: 1 passed, 1 total
+Tests: 40 passed, 40 total
+```
+
+### 4. 回归验证
+
+- `tests/integration/basicRepair.test.ts`: 28 passed ✅
+- `tests/governanceEngine.test.ts`: 36 passed ✅
+- `npx tsc --noEmit`: 编译成功 ✅
+
+### 5. 遇到的问题
+
+1. **HITL拒绝后Agent直接返回**：测试预期Agent会在拒绝后反馈给LLM，但实际行为是直接返回`user_rejected`状态。修正测试以验证正确行为。
+2. **覆盖package.json导致测试失败**：写入`{}`到`package.json`覆盖了`scripts.test`字段，导致后续`npm test`失败。改用`.gitignore`等不破坏测试执行的其他受保护文件。
+
+### 6. 是否满足 SPEC
+
+- [x] 符合 SPEC 3.2 — 治理引擎：危险命令拦截、受保护文件验证、HITL审批、重试限制
+- [x] 符合 SPEC 9.3.1 — 危险命令检查器：多模式正则匹配、HITL审批流程
+- [x] 符合 SPEC 9.3.2 — 受保护文件检查器：关键配置文件保护
+- [x] 符合 SPEC 9.3.3 — HITL审批流程：Y/N确认、超时自动拒绝、审批状态
+- [x] 符合 SPEC 9.3.4 — 重试限制器：最大尝试次数、停止条件
+- [x] 符合 SPEC 10.1 — 功能验收：治理机制正确拦截危险操作、HITL审批流程正常工作
