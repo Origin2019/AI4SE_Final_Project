@@ -1,3 +1,1 @@
-export function hello(): string {
-  return 'Coding Agent Harness';
-}
+export { parseArgs, showHelp, formatResult, run, ParsedArgs, CLIRunOptions } from './cli';

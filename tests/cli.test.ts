@@ -534,13 +534,15 @@ describe('Task 26: CLI - run', () => {
     const errors: string[] = [];
     const storageDir = path.join(testDir, '.coding-agent');
     const ms = createMemorySystem({ storageDir });
-    const cm = ms.getConfigManager();
-    await cm.set('apiKey', 'sk-test-key');
+    const envPath = path.join(storageDir, '.env');
+    fs.mkdirSync(storageDir, { recursive: true });
+    fs.writeFileSync(envPath, 'CODING_AGENT_API_KEY=sk-test-key\n', { mode: 0o600 });
 
     const opts: CLIRunOptions = {
       stdout: { write: (s: string) => { output.push(s); } },
       stderr: { write: (s: string) => { errors.push(s); } },
       createMemorySystem: () => ms,
+      homeDir: testDir,
     };
 
     const exitCode = await run(['config', 'clear-key'], opts);
@@ -548,9 +550,7 @@ describe('Task 26: CLI - run', () => {
     const allOutput = output.join('');
     expect(allOutput).toContain('已清除');
 
-    await cm.load();
-    const key = await cm.get('apiKey');
-    expect(key).toBeUndefined();
+    expect(fs.existsSync(envPath)).toBe(false);
   });
 
   it('config set-key 应设置密钥（模拟输入）', async () => {
@@ -563,6 +563,7 @@ describe('Task 26: CLI - run', () => {
       stderr: { write: () => {} },
       createMemorySystem: () => ms,
       promptFn: async () => 'sk-my-new-key',
+      homeDir: testDir,
     };
 
     const exitCode = await run(['config', 'set-key'], opts);
@@ -570,10 +571,10 @@ describe('Task 26: CLI - run', () => {
     const allOutput = output.join('');
     expect(allOutput).toContain('已保存');
 
-    const cm = ms.getConfigManager();
-    await cm.load();
-    const key = await cm.get('apiKey');
-    expect(key).toBe('sk-my-new-key');
+    const envPath = path.join(storageDir, '.env');
+    expect(fs.existsSync(envPath)).toBe(true);
+    const content = fs.readFileSync(envPath, 'utf-8');
+    expect(content).toContain('CODING_AGENT_API_KEY=sk-my-new-key');
   });
 
   it('setup 应设置API Key（模拟输入）', async () => {
@@ -586,6 +587,7 @@ describe('Task 26: CLI - run', () => {
       stderr: { write: () => {} },
       createMemorySystem: () => ms,
       promptFn: async () => 'sk-setup-key',
+      homeDir: testDir,
     };
 
     const exitCode = await run(['setup'], opts);
@@ -593,9 +595,9 @@ describe('Task 26: CLI - run', () => {
     const allOutput = output.join('');
     expect(allOutput).toContain('配置完成');
 
-    const cm = ms.getConfigManager();
-    await cm.load();
-    const key = await cm.get('apiKey');
-    expect(key).toBe('sk-setup-key');
+    const envPath = path.join(storageDir, '.env');
+    expect(fs.existsSync(envPath)).toBe(true);
+    const content = fs.readFileSync(envPath, 'utf-8');
+    expect(content).toContain('CODING_AGENT_API_KEY=sk-setup-key');
   });
 });

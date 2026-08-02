@@ -97,9 +97,12 @@ export function createHITLModule(options?: HITLModuleOptions): HITLModuleInterna
     async requestApproval(request: HITLRequest): Promise<HITLResponse> {
       pendingRequests.set(request.actionId, request);
 
+      let timerId: ReturnType<typeof setTimeout> | undefined;
+
       try {
         const timeoutPromise = new Promise<HITLResponse>((resolve) => {
-          setTimeout(() => {
+          timerId = setTimeout(() => {
+            timerId = undefined;
             pendingRequests.delete(request.actionId);
             const response: HITLResponse = {
               approved: false,
@@ -112,6 +115,10 @@ export function createHITLModule(options?: HITLModuleOptions): HITLModuleInterna
         });
 
         const promptPromise = promptFn(request).then((input): HITLResponse => {
+          if (timerId !== undefined) {
+            clearTimeout(timerId);
+            timerId = undefined;
+          }
           pendingRequests.delete(request.actionId);
           const normalized = normalizeInput(input);
           if (normalized === 'y' || normalized === 'yes') {
@@ -128,6 +135,10 @@ export function createHITLModule(options?: HITLModuleOptions): HITLModuleInterna
         await persistResponse(request, response);
         return response;
       } catch (error) {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+          timerId = undefined;
+        }
         pendingRequests.delete(request.actionId);
         const response: HITLResponse = {
           approved: false,

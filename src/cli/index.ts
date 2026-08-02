@@ -26,6 +26,7 @@ export interface CLIRunOptions {
   createMemorySystem?: (options?: Parameters<typeof createMemorySystem>[0]) => MemorySystem;
   createAgent?: (options: Parameters<typeof createAgent>[0]) => AgentSystem;
   promptFn?: (prompt: string) => Promise<string>;
+  homeDir?: string;
 }
 
 export function parseArgs(args: string[]): ParsedArgs {
@@ -188,10 +189,92 @@ function maskKey(key: string): string {
   return `${key.slice(0, 3)}-****-${key.slice(-4)}`;
 }
 
+function hiddenInput(query: string): Promise<string> {
+  return new Promise<string>((resolve) => {
+    const stdin = process.stdin;
+    const stdout = process.stdout;
+
+    if (stdin.isTTY) {
+      stdin.setRawMode(true);
+      stdin.resume();
+      stdout.write(query);
+
+      let buf = '';
+      const onData = (data: Buffer) => {
+        const chars = data.toString();
+        for (const char of chars) {
+          if (char === '\r' || char === '\n') {
+            stdout.write('\n');
+            stdin.setRawMode(false);
+            stdin.pause();
+            stdin.removeListener('data', onData);
+            resolve(buf.trim());
+            return;
+          }
+          if (char === '\x03') {
+            stdout.write('^C\n');
+            stdin.setRawMode(false);
+            stdin.pause();
+            stdin.removeListener('data', onData);
+            process.exit(1);
+          }
+          if (char === '\x7f' || char === '\x08') {
+            if (buf.length > 0) {
+              buf = buf.slice(0, -1);
+              stdout.write('\x08 \x08');
+            }
+          } else if (char >= ' ') {
+            buf += char;
+            stdout.write('*');
+          }
+        }
+      };
+      stdin.on('data', onData);
+    } else {
+      const readline = require('readline');
+      const rl = readline.createInterface({ input: stdin, output: stdout });
+      rl.question(query, (answer: string) => {
+        rl.close();
+        resolve(answer.trim());
+      });
+    }
+  });
+}
+
+function loadEnvFallback(homeDir: string): void {
+  try {
+    const envPath = path.join(homeDir, '.coding-agent', '.env');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf-8');
+      const lines = content.split('\n');
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith('#')) {
+          const eqIdx = trimmed.indexOf('=');
+          if (eqIdx > 0) {
+            const key = trimmed.slice(0, eqIdx).trim();
+            const value = trimmed.slice(eqIdx + 1).trim();
+            if (!process.env[key]) {
+              process.env[key] = value;
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // .env loading failure is non-fatal
+  }
+}
+
 export async function run(args: string[], options?: CLIRunOptions): Promise<number> {
   const stdout = options?.stdout ?? process.stdout;
   const stderr = options?.stderr ?? process.stderr;
+  const homeDir = options?.homeDir ?? os.homedir();
   const parsed = parseArgs(args);
+
+  if (!process.env.CODING_AGENT_API_KEY && !process.env.OPENAI_API_KEY) {
+    loadEnvFallback(homeDir);
+  }
 
   if (parsed.command === 'help' || (parsed.command === 'unknown' && args.length === 0)) {
     stdout.write(showHelp() + '\n');
@@ -273,25 +356,22 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
       '│  API Key 将保存在 ~/.coding-agent/  │\n' +
       '│  不会上传或分享给第三方               │\n' +
       '│                                     │\n' +
-      '│  请输入 LLM API Key：               │\n' +
       '└─────────────────────────────────────┘\n'
+    );
+
+    stdout.write(
+      '\n⚠ 安全提示：\n' +
+      '  .env 文件为明文存储，任何能读取该文件的人均可获取 Key。\n' +
+      '  dotenv 加载后密钥会存在于进程环境变量中，\n' +
+      '  同一系统下具有足够权限的进程可读取进程环境。\n' +
+      '  文件权限将设为 600（仅 owner 可读）。\n\n'
     );
 
     let apiKey: string;
     if (promptFn) {
       apiKey = await promptFn('请输入 LLM API Key：');
     } else {
-      const readline = require('readline');
-      const rl = readline.createInterface({
-        input: process.stdin,
-        output: process.stdout,
-      });
-      apiKey = await new Promise<string>((resolve) => {
-        rl.question('> ', (answer: string) => {
-          rl.close();
-          resolve(answer.trim());
-        });
-      });
+      apiKey = await hiddenInput('请输入 LLM API Key（输入不回显）：');
     }
 
     if (!apiKey) {
@@ -299,10 +379,9 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
       return 1;
     }
 
-    await cm.set('apiKey', apiKey);
     await cm.set('model', 'gpt-4');
 
-    const envPath = path.join(os.homedir(), '.coding-agent', '.env');
+    const envPath = path.join(homeDir, '.coding-agent', '.env');
     try {
       const dir = path.dirname(envPath);
       await fs.promises.mkdir(dir, { recursive: true });
@@ -315,6 +394,7 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
       '┌─────────────────────────────────────┐\n' +
       '│  默认模型：gpt-4                    │\n' +
       `│  保存路径：~/.coding-agent/         │\n` +
+      `│  Key 脱敏：${maskKey(apiKey)}        │\n` +
       '│                                     │\n' +
       '│  ✔ 配置完成                         │\n' +
       '└─────────────────────────────────────┘\n'
@@ -328,8 +408,27 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
 
     if (parsed.subcommand === 'status') {
       await cm.load();
-      const apiKey = (await cm.get('apiKey')) as string | undefined;
       const model = (await cm.get('model')) as string | undefined;
+
+      const envPath = path.join(homeDir, '.coding-agent', '.env');
+      let apiKey: string | undefined;
+      if (fs.existsSync(envPath)) {
+        try {
+          const content = fs.readFileSync(envPath, 'utf-8');
+          for (const line of content.split('\n')) {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('CODING_AGENT_API_KEY=')) {
+              apiKey = trimmed.slice('CODING_AGENT_API_KEY='.length).trim();
+              break;
+            }
+          }
+        } catch {
+          // read failure is non-fatal
+        }
+      }
+      if (!apiKey) {
+        apiKey = process.env.CODING_AGENT_API_KEY || process.env.OPENAI_API_KEY;
+      }
 
       stdout.write('配置状态:\n');
       if (apiKey) {
@@ -338,30 +437,24 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
         stdout.write('  API Key: 未配置\n');
       }
       stdout.write(`  模型: ${model || '未设置（默认 gpt-4）'}\n`);
-
-      const envPath = path.join(os.homedir(), '.coding-agent', '.env');
       stdout.write(`  .env 文件: ${fs.existsSync(envPath) ? '存在' : '不存在'}\n`);
       return 0;
     }
 
     if (parsed.subcommand === 'set-key') {
-      stdout.write('请输入新的 API Key（输入不回显）:\n');
+      stdout.write(
+        '\n⚠ 安全提示：\n' +
+        '  .env 文件为明文存储，任何能读取该文件的人均可获取 Key。\n' +
+        '  dotenv 加载后密钥会存在于进程环境变量中，\n' +
+        '  同一系统下具有足够权限的进程可读取进程环境。\n' +
+        '  文件权限将设为 600（仅 owner 可读）。\n\n'
+      );
 
       let newKey: string;
       if (promptFn) {
         newKey = await promptFn('请输入新的 API Key：');
       } else {
-        const readline = require('readline');
-        const rl = readline.createInterface({
-          input: process.stdin,
-          output: process.stdout,
-        });
-        newKey = await new Promise<string>((resolve) => {
-          rl.question('> ', (answer: string) => {
-            rl.close();
-            resolve(answer.trim());
-          });
-        });
+        newKey = await hiddenInput('请输入新的 API Key（输入不回显）：');
       }
 
       if (!newKey) {
@@ -369,9 +462,7 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
         return 1;
       }
 
-      await cm.set('apiKey', newKey);
-
-      const envPath = path.join(os.homedir(), '.coding-agent', '.env');
+      const envPath = path.join(homeDir, '.coding-agent', '.env');
       try {
         const dir = path.dirname(envPath);
         await fs.promises.mkdir(dir, { recursive: true });
@@ -385,9 +476,7 @@ export async function run(args: string[], options?: CLIRunOptions): Promise<numb
     }
 
     if (parsed.subcommand === 'clear-key') {
-      await cm.set('apiKey', undefined);
-
-      const envPath = path.join(os.homedir(), '.coding-agent', '.env');
+      const envPath = path.join(homeDir, '.coding-agent', '.env');
       try {
         if (fs.existsSync(envPath)) {
           await fs.promises.unlink(envPath);
