@@ -79,6 +79,7 @@
 
 - 状态：`queued / running / completed / failed`（`queued` 表示在 FIFO 中等待）。
 - `Task` 对象：`{ id, projectId, status, events[], result?, error?, createdAt, updatedAt }`，全部内存存储。
+- **N=3 计数口径**：`queued + running` 的任务总数最多为 3（含正在运行的 1 个与排队中的 2 个）。第 4 个创建请求必定返回 429。
 
 ### 4.3 事件模型（LoopEvent，discriminated union）
 
@@ -88,10 +89,12 @@ type LoopEvent =
   | { type: 'llm_response'; taskId: string; content: string }
   | { type: 'action_proposed'; taskId: string; action: ParsedAction }
   | { type: 'action_result'; taskId: string; action: ParsedAction; result: ToolDispatchResult }
-  | { type: 'approval_pending'; taskId: string; actionId: string; action: ParsedAction; description: string }
+  | { type: 'approval_pending'; taskId: string; actionId: string; request: HITLRequest; description: string }
   | { type: 'completed'; taskId: string; result: MainLoopResult }
   | { type: 'failed'; taskId: string; result: MainLoopResult };
 ```
+
+> 注：`approval_pending` 的 `request` 字段类型为 `HITLRequest` 而非 `ParsedAction`——`promptFn` 实际收到的是 `HITLRequest`（含 actionId/command/filePath/details），并无完整原始 payload。
 
 事件发送时机（均须在安全位置触发，见 §6.1 safeEmit）：
 - `started`：taskId 创建后、首次 LLM 调用前。
@@ -151,6 +154,12 @@ type LoopEvent =
 - 用 `safeEmit` 包装回调：回调抛异常只记录不中断 agent 执行；未传不做任何事。
 - 事件埋点见 §4.3；所有 return 分支统一经 `finish(result)` 发送 `completed/failed`。
 - 需要时可加 `llm_requesting`（调用 LLM 前），但当前集合不强塞该语义。
+
+### 6.1.1 `src/agent/index.ts` 透传 onEvent
+
+- `AgentSystemOptions` 新增 `onEvent?: (event: LoopEvent) => void`，`createAgent()` 必须将其转发给 `runMainLoop()`。
+- 必要性：Web 的 `buildAgent` 通过 `createAgent()` 门面装配（不绕过现有 agent 门面），若不透传则 onEvent 静默丢失。
+- `mainLoop.ts` 导出 `LoopEvent` 类型供 `agent/index.ts` 引用。
 
 ### 6.2 UUID
 
@@ -242,7 +251,7 @@ ENTRYPOINT ["node", "dist/web/server.js"]
 - 多阶段构建，不依赖仓库内 `dist/`（Render 从 Git 构建可复现）。
 - 模板目录 + 依赖在镜像构建时预装，沙箱复制时离线可用。
 - 无敏感 build args。
-- `package.json` 新增 `express` 运行时依赖。
+- `package.json` 新增 `express` 运行时依赖；`devDependencies` 新增 `@types/express`（`strict` 下编译需要类型声明）。
 - 监听 `0.0.0.0` + `process.env.PORT`（Render 注入，默认不固定为 3000 亦可，`EXPOSE 3000` 仅作文档性声明）。
 
 ---
@@ -319,7 +328,7 @@ ENTRYPOINT ["node", "dist/web/server.js"]
 | Render 免费层休眠/重启丢内存任务 | demo 定位已接受；README 明确说明 |
 | `exec` 命令在容器内可访问环境变量/网络 | 无宿主凭据 + 认证 + 串行 + 单实例；安全边界声明 |
 | 多实例误扩容 | README/页面显著警告；无分布式锁故不可靠 |
-| 模板无 lockfile，`npm install` 非确定性 | README 标明；runtime 固定 `npm install --omit=dev` |
+| 模板无 lockfile，`npm install` 非确定性 | README 标明；runtime 固定 `npm install --omit=dev`。后续改进：为两个模板补齐 lockfile 并统一改为 `npm ci --omit=dev`（非阻塞，demo 阶段可接受） |
 | 公网 URL 依赖 Render 授权与部署 | 代码仓库提供 render.yaml / 控制台部署步骤；URL 在部署完成后回填 |
 
 ---
