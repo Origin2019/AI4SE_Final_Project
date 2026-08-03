@@ -19,7 +19,7 @@
 - `approval_pending` 事件的 `request` 字段类型为 `HITLRequest`（非 `ParsedAction`）。
 - `actionId` 与 `taskId` 统一用 `crypto.randomUUID()`，保留 `task-` / `action-` 前缀。
 - Web 服务监听 `0.0.0.0` + `process.env.PORT`（Render 注入）。
-- 模板（`examples/simple-bug`、`complex-bug`）无 lockfile，镜像内用 `npm install --omit=dev` 预装依赖（README 已标明非确定性）。
+- 模板（`examples/simple-bug`、`complex-bug`）无 lockfile；镜像内用 `npm install` 保留 devDependencies（jest 在沙箱内运行 `npm test` 所需），根应用 runtime 仍用 `npm ci --omit=dev`（README 已标明模板安装非确定性）。
 - 现有 29 个单元测试必须保持全绿（onEvent/UUID 改动零破坏）。
 
 ---
@@ -630,6 +630,8 @@ describe('Task 34: ApprovalWaiter', () => {
     const req = makeRequest('c1');
     const p = promptFn(req);
     expect(events).toHaveLength(1);
+    // register-before-emit：事件发出时条目必须已注册，前端收到事件即可立即通过接口 resolve
+    expect(waiter.getPending('task-1')).toHaveLength(1);
     const ev = events[0];
     expect(ev.type).toBe('approval_pending');
     if (ev.type === 'approval_pending') {
@@ -712,9 +714,11 @@ export function createApprovalWaiter(): ApprovalWaiter {
 
 export function createApprovalWaiterPromptFn(
   waiter: ApprovalWaiter,
-  opts: { taskId: string; emit?: (event: LoopEvent) => void }
+  opts: { taskId: string; emit?: (event: LoopEvent) => void; timeoutMs?: number }
 ): (request: HITLRequest) => Promise<string> {
   return async (request: HITLRequest): Promise<string> => {
+    const timeoutMs = opts.timeoutMs ?? 30000;
+    const p = waiter.register(request, opts.taskId, timeoutMs);
     if (opts.emit) {
       opts.emit({
         type: 'approval_pending',
@@ -724,7 +728,7 @@ export function createApprovalWaiterPromptFn(
         description: request.description,
       });
     }
-    return waiter.register(request, opts.taskId, 30000);
+    return p;
   };
 }
 ```
@@ -1315,7 +1319,8 @@ git commit -m "feat(web): add in-memory serial task manager"
   export interface BuildAgentOptions {
     templatesRoot: string;      // 指向 examples/ 目录
     workRoot?: string;          // 沙箱根目录（测试注入临时目录）
-    llmProvider?: LLMProvider;  // 测试注入 mock；生产默认 env key → openai，否则 mock
+    waiter: ApprovalWaiter;     // 由 server.ts 创建并注入的唯一审批等待器
+    llmProvider?: LLMProvider;  // 测试注入 mock；生产默认仅读 CODING_AGENT_API_KEY，缺失 → mock
     acquireFailingTestOutput?: (sandboxPath: string) => Promise<string>; // 测试注入；生产默认执行 npm test
     hitlTimeoutMs?: number;     // 默认 30000
     testCommand?: string;       // 默认 'npm test'
@@ -1323,7 +1328,8 @@ git commit -m "feat(web): add in-memory serial task manager"
   }
   export function createTaskExecutor(options: BuildAgentOptions): TaskExecutor;
   ```
-  行为：按 `projectId` 找到 `templatesRoot/<projectId>`，`createSandbox` 复制；用 `acquireFailingTestOutput`（默认在沙箱内 `runTests({ projectPath })` 取 stdout）得到 `failingTestOutput`；LLM 选择：注入的优先，否则 `process.env.CODING_AGENT_API_KEY || process.env.OPENAI_API_KEY` 存在 → `createLLMProvider({ type: 'openai', openai: { apiKey } })`，否则 **必须** `createLLMProvider({ type: 'mock' })`；用 `createApprovalWaiterPromptFn` 注入 HITL；`createAgent({ ..., onEvent })`；执行 `agent.run()`；finally 中 `sandbox.cleanup()`。
+  行为：按 `projectId` 找到 `templatesRoot/<projectId>`，`createSandbox` 复制；用 `acquireFailingTestOutput`（默认在沙箱内 `runTests({ projectPath })` 取 stdout）得到 `failingTestOutput`；LLM 选择：注入的优先，否则 `process.env.CODING_AGENT_API_KEY` 存在 → `createLLMProvider({ type: 'openai', openai: { apiKey } })`，否则 **必须** `createLLMProvider({ type: 'mock' })`（**只读 `CODING_AGENT_API_KEY`，绝不回退 `OPENAI_API_KEY`**）；用 `createApprovalWaiterPromptFn(waiter, ...)` 注入 HITL；`createAgent({ ..., onEvent })`；执行 `agent.run()`；finally 中 `sandbox.cleanup()`。
+  **审批等待器唯一性约束**：`ApprovalWaiter` 由 `server.ts` 创建，通过 `BuildAgentOptions.waiter` 注入 `createTaskExecutor()`。`createTaskExecutor` 内部**不得**再 `createApprovalWaiter()`，否则 Web `/api/approvals/:id` 与 agent 等待的 Promise 不是同一对象，审批不生效。
 
 - [ ] **Step 1: 安装运行时依赖并写失败测试**
 
@@ -1385,6 +1391,7 @@ describe('Task 38: buildAgent createTaskExecutor', () => {
     const executor = createTaskExecutor({
       templatesRoot,
       workRoot,
+      waiter: createApprovalWaiter(),
       llmProvider: llm,
       acquireFailingTestOutput: async () => 'FAIL: expected 42 but got 0',
       testCommand: 'node test.js',
@@ -1407,6 +1414,7 @@ describe('Task 38: buildAgent createTaskExecutor', () => {
     const executor = createTaskExecutor({
       templatesRoot,
       workRoot,
+      waiter,
       hitlTimeoutMs: 5000,
       llmProvider: sequentialLLM([
         JSON.stringify({ action: 'write', filePath: 'package.json', content: '{}' }),
@@ -1443,13 +1451,12 @@ describe('Task 38: buildAgent createTaskExecutor', () => {
 
   it('未配置 key 且未注入 LLM 时应使用 mock（确定性，不发起外部调用）', async () => {
     const prevKey = process.env.CODING_AGENT_API_KEY;
-    const prevOpenai = process.env.OPENAI_API_KEY;
     delete process.env.CODING_AGENT_API_KEY;
-    delete process.env.OPENAI_API_KEY;
 
     const executor = createTaskExecutor({
       templatesRoot,
       workRoot,
+      waiter: createApprovalWaiter(),
       acquireFailingTestOutput: async () => 'FAIL: x',
       testCommand: 'node test.js',
     });
@@ -1458,7 +1465,6 @@ describe('Task 38: buildAgent createTaskExecutor', () => {
     expect(result.status).toBe('max_iterations');
 
     if (prevKey !== undefined) process.env.CODING_AGENT_API_KEY = prevKey;
-    if (prevOpenai !== undefined) process.env.OPENAI_API_KEY = prevOpenai;
   });
 });
 ```
@@ -1475,7 +1481,7 @@ Expected: FAIL — `src/web/buildAgent.ts` 不存在。
 ```ts
 import * as path from 'path';
 import { createSandbox } from './sandbox';
-import { createApprovalWaiter, createApprovalWaiterPromptFn } from './approvalWaiter';
+import { ApprovalWaiter, createApprovalWaiterPromptFn } from './approvalWaiter';
 import { createTaskManager, TaskExecutor } from './taskManager';
 import { createAgent } from '../agent';
 import { createLLMProvider, LLMProvider } from '../llm';
@@ -1486,6 +1492,7 @@ import { runTests } from '../tools/runTests';
 export interface BuildAgentOptions {
   templatesRoot: string;
   workRoot?: string;
+  waiter: ApprovalWaiter; // server.ts 创建并注入的唯一审批等待器，createTaskExecutor 内部不得再创建
   llmProvider?: LLMProvider;
   acquireFailingTestOutput?: (sandboxPath: string) => Promise<string>;
   hitlTimeoutMs?: number;
@@ -1499,8 +1506,6 @@ async function defaultAcquireFailingTestOutput(sandboxPath: string): Promise<str
 }
 
 export function createTaskExecutor(options: BuildAgentOptions): TaskExecutor {
-  const waiter = createApprovalWaiter();
-
   return async (taskId, projectId, ctx): ReturnType<TaskExecutor> => {
     const templateDir = path.join(options.templatesRoot, projectId);
     const sandbox = await createSandbox(templateDir, options.workRoot);
@@ -1508,21 +1513,19 @@ export function createTaskExecutor(options: BuildAgentOptions): TaskExecutor {
       const acquire = options.acquireFailingTestOutput ?? defaultAcquireFailingTestOutput;
       const failingTestOutput = await acquire(sandbox.path);
 
+      // 只读 CODING_AGENT_API_KEY；缺失一律 mock，绝不回退 OPENAI_API_KEY
       const llmProvider =
         options.llmProvider ??
-        (() => {
-          const apiKey =
-            process.env.CODING_AGENT_API_KEY || process.env.OPENAI_API_KEY;
-          return apiKey
-            ? createLLMProvider({ type: 'openai', openai: { apiKey } })
-            : createLLMProvider({ type: 'mock' });
-        })();
+        (process.env.CODING_AGENT_API_KEY
+          ? createLLMProvider({ type: 'openai', openai: { apiKey: process.env.CODING_AGENT_API_KEY } })
+          : createLLMProvider({ type: 'mock' }));
 
       const governanceEngine = createGovernanceEngine({
         hitlOptions: {
-          promptFn: createApprovalWaiterPromptFn(waiter, {
+          promptFn: createApprovalWaiterPromptFn(options.waiter, {
             taskId,
             emit: (e) => ctx.pushEvent(e),
+            timeoutMs: options.hitlTimeoutMs ?? 30000,
           }),
           timeoutMs: options.hitlTimeoutMs ?? 30000,
         },
@@ -1786,7 +1789,7 @@ import { LLMProvider } from '../llm';
 
 const ALLOWED_PROJECTS = new Set(['simple-bug', 'complex-bug']);
 
-export interface ServerOptions extends BuildAgentOptions {
+export interface ServerOptions extends Omit<BuildAgentOptions, 'waiter'> {
   authToken: string;
   publicDir: string;
 }
@@ -1794,7 +1797,7 @@ export interface ServerOptions extends BuildAgentOptions {
 export function createApp(options: ServerOptions): express.Express {
   const waiter: ApprovalWaiter = createApprovalWaiter();
   const taskManager: TaskManager = createTaskManager({
-    executor: createTaskExecutor(options),
+    executor: createTaskExecutor({ ...options, waiter }), // 同一 waiter 注入 executor
     maxActive: options.maxActive,
   });
 
@@ -2118,11 +2121,12 @@ COPY --from=build /app/dist/ ./dist/
 COPY bin/ ./bin/
 COPY config/ ./config/
 COPY examples/ ./examples/
-# 模板无 lockfile → 固定 npm install --omit=dev（非确定性已记录于 README/风险表）
+# 模板无 lockfile 且 jest 位于 devDependencies（scripts.test = jest），
+# 沙箱内需运行 npm test → 必须保留 devDependencies，故用 npm install 而非 --omit=dev
 WORKDIR /app/examples/simple-bug
-RUN npm install --omit=dev
+RUN npm install
 WORKDIR /app/examples/complex-bug
-RUN npm install --omit=dev
+RUN npm install
 WORKDIR /app
 ENV NODE_ENV=production
 EXPOSE 3000
@@ -2200,18 +2204,15 @@ unit-test:
 
 build:
   stage: build
-  image: node:18
-  cache:
-    key: ${CI_COMMIT_REF_SLUG}
-    paths:
-      - node_modules/
+  image: docker:27
+  services:
+    - docker:27-dind
   script:
-    - npm ci
-    - npm run build
-  artifacts:
-    paths:
-      - dist/
+    - docker build -t coding-agent-harness:${CI_COMMIT_SHORT_SHA} .
 ```
+
+说明：`build` job 用 Docker-in-Docker（`docker:27` + `docker:27-dind` service）实际执行 `docker build`，确保 Dockerfile 在 CI 即验证通过，而非等到 Render 部署才暴露问题。若所选 GitLab Runner 不支持 dind，可改用 Kaniko（`gcr.io/kaniko-project/executor`，`--destination` 传占位 tag，仅验证构建不推送）。
+
 
 - [ ] **Step 2: 更新 README.md**
 
@@ -2231,7 +2232,7 @@ build:
 - **实例形态**：单实例、单任务串行；任务/事件/审批状态全部存内存，进程重启即丢失（Render 免费层休眠/重启会导致进行中的任务丢失）。
 - **架构**：浏览器 → Express（Bearer Token 鉴权）→ 内存任务队列 → 沙箱副本（examples/ 只读模板复制到容器 tmp）→ 现有 harness 内核（Agent 主循环 + 治理 + 反馈）→ LLM。
 - **部署**：Render Web Service（Docker），健康检查 /healthz，监听 0.0.0.0:${PORT}。
-- **CI/CD**：.gitlab-ci.yml 含 unit-test 与 build job；部署由 Render GitHub 自动部署（render.yaml Blueprint）触发。
+- **CI/CD**：.gitlab-ci.yml 含 unit-test（npm test + build）与 build（Docker-in-Docker 执行 docker build）两个 job，确保镜像可在 CI 构建通过；部署由 Render GitHub 自动部署（render.yaml Blueprint）触发。
 - **环境变量**（Render Secrets，不进镜像/日志）：WEB_AUTH_TOKEN（必需）、CODING_AGENT_API_KEY（可选）。
 
 ## 安全边界（重要）
@@ -2298,5 +2299,5 @@ git commit -m "docs: fill in public deployment URL and deployment log"
 ## Self-Review 说明
 
 - 规格 §4.1 API 端点 → Task 9；§4.2 任务状态机/N=3 → Task 7；§4.3 事件模型 → Task 1/4；§6.1 onEvent → Task 1；§6.1.1 门面透传 → Task 3；§6.2 UUID → Task 2；§6.3 审批等待器 → Task 4；§6.4 沙箱 → Task 6；§7 模块结构 → Task 4-9；§8 Docker → Task 11；§9 CI/CD → Task 12/13；§10 测试策略 → Task 1-10 的测试 + Task 9 全流程；§11 验收标准 → Task 13 验证。
-- 占位符检查：Task 11 中 `npm install --omit=dev` 与模板无 lockfile 已在 README 注明；README 公网 URL 占位在 Task 13 回填（属交付时序依赖，非计划缺陷）。
+- 占位符检查：Task 11 中模板用 `npm install`（保留 devDependencies 供沙箱内 jest 运行）与无 lockfile 的非确定性已在 README 注明；README 公网 URL 占位在 Task 13 回填（属交付时序依赖，非计划缺陷）。
 - 类型一致性：`LoopEvent` 全项目唯一（mainLoop.ts 定义，agent/index.ts、approvalWaiter.ts、taskManager.ts、server.ts、buildAgent.ts 引用）；`TaskExecutor` 签名在 taskManager.ts 定义、buildAgent.ts `createTaskExecutor` 返回、server.ts 消费；`approval_pending.request` 为 `HITLRequest`。
