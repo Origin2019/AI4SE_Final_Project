@@ -104,19 +104,38 @@ JSON.stringify({ action: 'test', command: 'node test.js' }),
     expect(events[events.length - 1]).toBe('completed');
   });
 
-  it('未配置 key 且未注入 LLM 时应使用 mock（确定性，不发起外部调用）', async () => {
+  it('未配置 key 且未注入 LLM 时应使用 demo mock（返回 JSON action，非纯文本）', async () => {
     const prevKey = process.env.CODING_AGENT_API_KEY;
     delete process.env.CODING_AGENT_API_KEY;
 
+    const tpl = path.join(templatesRoot, 'demo-project');
+    fs.mkdirSync(path.join(tpl, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tpl, 'src', 'calculator.ts'), 'function add(a,b){return a-b;}\nmodule.exports={add};');
+    fs.writeFileSync(path.join(tpl, 'test.js'), 'const {add}=require("./src/calculator.ts");if(add(1,2)!==3)process.exit(1);');
+    fs.writeFileSync(path.join(tpl, 'package.json'), JSON.stringify({ name: 'demo', scripts: { test: 'node test.js' } }));
+
+    const waiter = createApprovalWaiter();
     const executor = createTaskExecutor({
       templatesRoot,
       workRoot,
-      waiter: createApprovalWaiter(),
-      acquireFailingTestOutput: async () => 'FAIL: x',
+      waiter,
+      hitlTimeoutMs: 2000,
+      acquireFailingTestOutput: async () => 'FAIL',
       testCommand: 'node test.js',
+      maxIterations: 6,
     });
-    const result = await executor('task-3', 'simple-bug', { pushEvent: () => {} });
-    expect(result.status).toBe('max_iterations');
+
+    const events: any[] = [];
+    const result = await executor('task-3', 'demo-project', {
+      pushEvent: (e) => events.push(e),
+    });
+
+    const llmResponses = events.filter((e: any) => e.type === 'llm_response');
+    expect(llmResponses.length).toBeGreaterThan(0);
+    for (const ev of llmResponses) {
+      expect(() => JSON.parse(ev.content)).not.toThrow();
+    }
+    expect(events.some((e: any) => e.type === 'approval_pending')).toBe(true);
 
     if (prevKey !== undefined) process.env.CODING_AGENT_API_KEY = prevKey;
   });

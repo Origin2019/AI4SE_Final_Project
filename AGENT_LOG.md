@@ -4284,3 +4284,49 @@ npm run build
 - Render 部署依赖 GitHub 仓库连接，本地开发阶段无法完成
 - 部署步骤涉及第三方服务授权，需开发者手动操作
 - 本地验证（build + test）可在部署前确保代码质量
+
+---
+
+## 2026-08-03 — Web Demo Mock 修复：无 Key 时的确定性演示
+
+**时间戳：** 2026-08-03
+
+**问题描述：**
+`src/web/buildAgent.ts` 在没有 `CODING_AGENT_API_KEY` 时使用默认 mock（`createLLMProvider({ type: 'mock' })`），默认返回 `'This is a mock LLM response.'` 纯文本，actionParser 无法解析为 JSON action，导致任务不断解析失败并以 `max_iterations` 结束。这与 README 所称"零凭据下演示治理拦截与反馈闭环"不一致，也不能满足 A.6 的确定性机制演示。
+
+**触发的 Superpowers 技能：**
+- `brainstorming`：探索项目上下文，分析当前 mock 行为和治理流程，确认设计方向
+
+**修复内容：**
+
+1. **新增 `src/web/demoMock.ts`** — Web 专用确定性 Demo Mock
+   - `createDemoMockLLM(projectId)` 返回按调用次数依次输出确定性 JSON action 的 LLMProvider
+   - **simple-bug 动作序列**：read `src/calculator.ts` → write 修复 → write `package.json`（触发 HITL）→ `npm install` → test
+   - **complex-bug 动作序列**：read `src/service.ts` → write 修复 service.ts（2 个 bug）→ write 修复 `src/validator.ts`（email regex）→ write `package.json`（触发 HITL）→ `npm install` → test
+   - 每次调用返回有效的 JSON action，actionParser 可正确解析
+
+2. **修改 `src/web/buildAgent.ts`**
+   - 导入 `createDemoMockLLM`
+   - 无 API Key 且无注入 LLM 时，使用 `createDemoMockLLM(projectId)` 替代 `createLLMProvider({ type: 'mock' })`
+
+3. **新增 `tests/web-demo-integration.test.ts`** — 不注入真实 Key 的 Web 全流程集成测试
+   - 测试 1：`approval_pending → 批准 → completed`（前端可稳定展示完整流程）
+   - 测试 2：`approval_pending → 拒绝 → failed`（验证拒绝后状态为 `user_rejected`）
+   - 均通过 `createApp()` 不注入 `llmProvider`，依赖 demo mock 的确定性行为
+
+4. **更新 `tests/buildAgent.test.ts`**
+   - 旧测试"未配置 key 时应使用 mock"期望 `max_iterations` 结束
+   - 新测试改为验证 demo mock 返回 JSON action（非纯文本）且包含 `approval_pending` 事件
+
+**验证：**
+```bash
+npm run build    # tsc 编译成功
+npm test         # 41 suites, 968 tests 全部通过
+```
+
+**关键设计决策：**
+- demo mock 的 `write` 到 `package.json` 触发 HITL（受保护文件），审批后可继续执行，完整展示治理闭环
+- demo mock 中 `npm install --no-audit --no-fund` 减少不必要的 npm 输出
+- 集成测试使用 `testCommand: 'node test.js'` 避免依赖 jest 安装，确保快速执行
+
+**Commit Hash：** 待提交
