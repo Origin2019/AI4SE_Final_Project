@@ -5,6 +5,18 @@ import { parseAction } from './actionParser';
 import { dispatchTool, ToolDispatchOptions } from '../tools';
 import { runFeedbackLoop } from '../feedback';
 import { RepairAction } from '../types';
+import { ParsedAction } from './actionParser';
+import { ToolDispatchResult } from '../tools';
+import { HITLRequest } from '../types';
+
+export type LoopEvent =
+  | { type: 'started'; taskId: string }
+  | { type: 'llm_response'; taskId: string; content: string }
+  | { type: 'action_proposed'; taskId: string; action: ParsedAction }
+  | { type: 'action_result'; taskId: string; action: ParsedAction; result: ToolDispatchResult }
+  | { type: 'approval_pending'; taskId: string; actionId: string; request: HITLRequest; description: string }
+  | { type: 'completed'; taskId: string; result: MainLoopResult }
+  | { type: 'failed'; taskId: string; result: MainLoopResult };
 
 export interface MainLoopOptions {
   projectPath: string;
@@ -16,6 +28,7 @@ export interface MainLoopOptions {
   taskDescription?: string;
   timeoutMs?: number;
   testCommand?: string;
+  onEvent?: (event: LoopEvent) => void;
 }
 
 export type MainLoopStatus =
@@ -78,9 +91,30 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
     taskDescription,
     timeoutMs = 300000,
     testCommand,
+    onEvent,
   } = options;
 
   const taskId = `task-${generateId()}`;
+
+  const safeEmit = (event: LoopEvent): void => {
+    if (!onEvent) return;
+    try {
+      onEvent(event);
+    } catch {
+      // 观察型回调：异常仅记录，不影响 agent 执行
+    }
+  };
+
+  const finish = (result: MainLoopResult): MainLoopResult => {
+    safeEmit({
+      type: result.success ? 'completed' : 'failed',
+      taskId: result.taskId,
+      result,
+    });
+    return result;
+  };
+
+  safeEmit({ type: 'started', taskId });
   const actions: RepairAction[] = [];
   const startTime = Date.now();
 
@@ -94,7 +128,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
 
   while (iterations < maxIterations) {
     if (Date.now() - startTime >= timeoutMs) {
-      return {
+      const result: MainLoopResult = {
         success: false,
         status: 'timeout',
         iterations,
@@ -102,6 +136,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
         actions,
         error: `主循环超时 (${timeoutMs}ms)`,
       };
+      return finish(result);
     }
 
     iterations++;
@@ -112,7 +147,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
       llmResponse = response.content;
     } catch (error: unknown) {
       const errorMsg = error instanceof Error ? error.message : String(error);
-      return {
+      const result: MainLoopResult = {
         success: false,
         status: 'error',
         iterations,
@@ -120,7 +155,10 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
         actions,
         error: `LLM调用失败: ${errorMsg}`,
       };
+      return finish(result);
     }
+
+    safeEmit({ type: 'llm_response', taskId, content: llmResponse });
 
     const parseResult = parseAction(llmResponse, taskId);
     if (!parseResult.success || !parseResult.action) {
@@ -134,6 +172,8 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
 
     const parsedAction = parseResult.action;
 
+    safeEmit({ type: 'action_proposed', taskId, action: parsedAction });
+
     if (parsedAction.type === 'finish') {
       try {
         const feedbackResult = await runFeedbackLoop({
@@ -141,7 +181,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
           ...(testCommand ? { command: testCommand } : {}),
         });
         const testsPassed = feedbackResult.success;
-        return {
+        const result: MainLoopResult = {
           success: testsPassed,
           status: testsPassed ? 'completed' : 'finish_action',
           iterations,
@@ -149,9 +189,10 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
           actions,
           ...(testsPassed ? {} : { error: 'LLM返回finish但测试未通过' }),
         };
+        return finish(result);
       } catch (error: unknown) {
         const errorMsg = error instanceof Error ? error.message : String(error);
-        return {
+        const result: MainLoopResult = {
           success: false,
           status: 'finish_action',
           iterations,
@@ -159,6 +200,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
           actions,
           error: `测试执行失败: ${errorMsg}`,
         };
+        return finish(result);
       }
     }
 
@@ -173,7 +215,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
 
     if (govResult.blocked) {
       if (govResult.approvalResult && !govResult.approvalResult.approved) {
-        return {
+        const result: MainLoopResult = {
           success: false,
           status: 'user_rejected',
           iterations,
@@ -181,13 +223,14 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
           actions,
           error: govResult.approvalResult.reason || '用户拒绝审批',
         };
+        return finish(result);
       }
 
       const retryCheck = govResult.checks.find(
         (c) => c.checkName === 'retryLimit' && !c.passed
       );
       if (retryCheck) {
-        return {
+        const result: MainLoopResult = {
           success: false,
           status: 'max_iterations',
           iterations,
@@ -195,6 +238,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
           actions,
           error: retryCheck.reason || '达到最大重试次数',
         };
+        return finish(result);
       }
 
       const blockedReasons = govResult.checks
@@ -229,6 +273,7 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
       timestamp: new Date(),
     };
     actions.push(repairAction);
+    safeEmit({ type: 'action_result', taskId, action: parsedAction, result: dispatchResult });
 
     retryLimiter.recordAttempt(
       dispatchResult.success ? undefined : dispatchResult.error || 'Action failed'
@@ -241,17 +286,18 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
     });
 
     if (parsedAction.type === 'test' && dispatchResult.success) {
-      return {
+      const result: MainLoopResult = {
         success: true,
         status: 'completed',
         iterations,
         taskId,
         actions,
       };
+      return finish(result);
     }
   }
 
-  return {
+  const result: MainLoopResult = {
     success: false,
     status: 'max_iterations',
     iterations,
@@ -259,4 +305,5 @@ export async function runMainLoop(options: MainLoopOptions): Promise<MainLoopRes
     actions,
     error: `达到最大迭代次数 (${maxIterations})`,
   };
+  return finish(result);
 }
