@@ -335,3 +335,44 @@
 **学到的教训：**
 - 计划中的前端代码可能存在 DOM API 使用错误（如 `text` 属性），需在实际实现时仔细检查
 - 静态前端无需 TDD，但通过 server.test 的静态页断言间接覆盖了基本可用性
+
+## 2026-08-03 — Task 11: 多阶段 Dockerfile 与部署配置
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `executing-plans`：按计划步骤逐项执行 Task 11
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 11 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §8 Docker 镜像、§9 部署与 CI/CD 设计
+
+**实现要点：**
+- `Dockerfile`：从单阶段构建改为多阶段构建（build + runtime）
+  - build 阶段：`node:18-alpine`，`npm ci`（含 devDependencies，编译 tsc），`COPY src/` 编译产 `dist/`
+  - runtime 阶段：`node:18-alpine`，`npm ci --omit=dev`（运行时仅需 express），从 build 阶段拷贝 `dist/` 和 `dist/web/public/`
+  - `COPY --from=build /app/src/web/public/ ./dist/web/public/`：HTML 静态文件不被 tsc 编译，需显式拷贝到 `dist/web/public/`，使 `startServer` 默认 `path.join(__dirname, 'public')` 可命中
+  - 模板依赖安装：`examples/simple-bug` 和 `complex-bug` 使用 `npm install`（保留 devDependencies 如 jest），因沙箱内 `npm test` 需 jest 运行时
+  - 入口：`ENTRYPOINT ["node", "dist/web/server.js"]`，监听 `EXPOSE 3000`
+- `render.yaml`：新建 Render Blueprint 配置文件
+  - 服务类型 `web`，运行时 `docker`，免费计划
+  - 健康检查 `/healthz`
+  - 环境变量：`WEB_AUTH_TOKEN`（必需，sync: false）、`CODING_AGENT_API_KEY`（可选，sync: false）、`PORT`（固定 3000）
+
+**验证：**
+- `npm run build` — tsc 编译成功，无类型错误
+- `npm test` — 40 suites, 964 tests 全部通过
+- Docker 构建验证：本机无 Docker 环境，待部署环境验证（记录于此）
+
+**Commit Hash：** `125adbf`
+
+**计划偏差与修正：**
+- 无。严格按计划中的代码实现。
+
+**人工干预：** 无。
+
+**学到的教训：**
+- 多阶段构建中 HTML 等非编译资源需从 build 阶段显式拷贝到 runtime 的 `dist/` 目录，因为 tsc 只编译 `.ts` 文件
+- `startServer` 的 `publicDir` 默认值 `path.join(__dirname, 'public')` 在编译后为 `dist/web/public`，与 Dockerfile 中拷贝目标一致
+- 模板项目使用 `npm install`（非 `--omit=dev`）是因为 `jest` 为 devDependency 但沙箱内 `npm test` 需要它
+- 模板无 lockfile 导致 `npm install` 非确定性，已在设计文档风险表记录，demo 阶段可接受
