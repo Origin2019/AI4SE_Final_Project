@@ -2174,47 +2174,56 @@ git commit -m "chore(docker): multi-stage build and render blueprint"
 
 ---
 
-### Task 12: CI 构建 job + README 文档
+### Task 12: GitHub Actions CI + README 文档
 
 **Files:**
-- Modify: `.gitlab-ci.yml`
+- Create: `.github/workflows/ci.yml`
+- Delete: `.gitlab-ci.yml`
 - Modify: `README.md`
 
 **Interfaces:**
-- Produces: CI 包含 `unit-test`（现有）与新增 `build` job；README 新增「线上 WebUI」「部署架构与 CI/CD」「安全边界（重要）」章节。
+- Produces: GitHub Actions 工作流含 `unit-test`（npm test + build）与 `build`（Docker build 验证）两个 job；README 新增「线上 WebUI」「部署架构与 CI/CD」「安全边界（重要）」章节。
 
-- [ ] **Step 1: 更新 .gitlab-ci.yml**
+> **仓库/CI 决策（用户确认）**：Render 从 GitHub 自动部署，故 **GitHub 为主仓库**；CI 用 **GitHub Actions**（GitHub 托管 Runner）。删除 `.gitlab-ci.yml` 以免误导——GitLab Runner 只监控 GitLab 仓库，对 GitHub 仓库不生效。若未来需要 GitLab 镜像，另行配置 gitlab.com 镜像 + 独立 GitLab CI，与本文互不影响。
+
+- [ ] **Step 1: 新建 .github/workflows/ci.yml**
 
 ```yaml
-stages:
-  - test
-  - build
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-unit-test:
-  stage: test
-  image: node:18
-  cache:
-    key: ${CI_COMMIT_REF_SLUG}
-    paths:
-      - node_modules/
-  script:
-    - npm ci
-    - npm test
-    - npm run build
+jobs:
+  unit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
 
-build:
-  stage: build
-  image: docker:27
-  services:
-    - docker:27-dind
-  script:
-    - docker build -t coding-agent-harness:${CI_COMMIT_SHORT_SHA} .
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t coding-agent-harness:${GITHUB_SHA} .
 ```
 
-说明：`build` job 用 Docker-in-Docker（`docker:27` + `docker:27-dind` service）实际执行 `docker build`，确保 Dockerfile 在 CI 即验证通过，而非等到 Render 部署才暴露问题。若所选 GitLab Runner 不支持 dind，可改用 Kaniko（`gcr.io/kaniko-project/executor`，`--destination` 传占位 tag，仅验证构建不推送）。
+说明：**GitHub 托管 Runner（ubuntu-latest）自带 Docker daemon**，`docker build` 直接可用，**不需要 Docker-in-Docker/privileged 模式**。若改用**自托管 Runner**，则须满足：Runner 所在主机已安装 Docker 且当前用户可访问 daemon（docker 组/socket 权限），`docker build` 能直接执行；如需隔离可再引入 dind 容器并设置 `DOCKER_HOST=tcp://docker:2375`、`DOCKER_TLS_CERTDIR=""`（或完整 TLS 证书）。`build` job 只验证镜像可构建，不推送镜像，故无需配置镜像仓库凭据。
 
+- [ ] **Step 2: 删除 .gitlab-ci.yml**
 
-- [ ] **Step 2: 更新 README.md**
+```bash
+git rm .gitlab-ci.yml
+```
+
+- [ ] **Step 3: 更新 README.md**
 
 在现有「分发与获取」之后新增三个章节（内容见下）；其中「线上部署 URL」留待 Render 部署完成后回填真实 URL。
 
@@ -2231,8 +2240,8 @@ build:
 
 - **实例形态**：单实例、单任务串行；任务/事件/审批状态全部存内存，进程重启即丢失（Render 免费层休眠/重启会导致进行中的任务丢失）。
 - **架构**：浏览器 → Express（Bearer Token 鉴权）→ 内存任务队列 → 沙箱副本（examples/ 只读模板复制到容器 tmp）→ 现有 harness 内核（Agent 主循环 + 治理 + 反馈）→ LLM。
-- **部署**：Render Web Service（Docker），健康检查 /healthz，监听 0.0.0.0:${PORT}。
-- **CI/CD**：.gitlab-ci.yml 含 unit-test（npm test + build）与 build（Docker-in-Docker 执行 docker build）两个 job，确保镜像可在 CI 构建通过；部署由 Render GitHub 自动部署（render.yaml Blueprint）触发。
+- **部署**：Render Web Service（Docker），健康检查 /healthz，监听 0.0.0.0:${PORT}。**GitHub 为主仓库**，Render 从 GitHub 自动部署（render.yaml Blueprint 触发）。
+- **CI/CD**：GitHub Actions（.github/workflows/ci.yml）含 unit-test（npm test + build）与 build（Docker build 验证）两个 job，确保镜像可在 CI 构建通过。
 - **环境变量**（Render Secrets，不进镜像/日志）：WEB_AUTH_TOKEN（必需）、CODING_AGENT_API_KEY（可选）。
 
 ## 安全边界（重要）
@@ -2242,16 +2251,16 @@ build:
 - 禁止扩为多实例（无分布式锁、无共享存储，多实例必然产生竞态）。
 ```
 
-- [ ] **Step 3: 回归**
+- [ ] **Step 4: 回归**
 
 Run: `npm test && npm run build`
 Expected: 全部通过。
 
-- [ ] **Step 4: 提交**
+- [ ] **Step 5: 提交**
 
 ```bash
-git add .gitlab-ci.yml README.md
-git commit -m "docs(ci): add build job and deployment documentation"
+git add .github/workflows/ci.yml .gitlab-ci.yml README.md
+git commit -m "ci: add GitHub Actions workflow and deployment documentation"
 ```
 
 ---
