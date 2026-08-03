@@ -96,3 +96,64 @@
 **学到的教训：**
 - 门面透传模式保证了 `createAgent` 与 `runMainLoop` 接口一致，Web 层直接通过 `createAgent` 使用无需了解内部实现
 - `LoopEvent` 类型需同时出现在 import 和 re-export 中，确保类型对内对外均可用
+
+## 2026-08-03 — Task 4: ApprovalWaiter（审批等待器）
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 4 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §6.3 HITL 审批等待器设计
+
+**实现要点：**
+- `src/web/approvalWaiter.ts`：新建模块，包含 `createApprovalWaiter()` 和 `createApprovalWaiterPromptFn()`
+- `ApprovalWaiter` 接口：`register`（返回 Promise，由 resolve 真正 resolve 为 'y'/'n'）、`resolve`（幂等，条目不存在返回 false）、`getPending`（按 taskId 过滤）
+- `register` 内置超时：超时后自动删除条目并 resolve 'n'，避免死条目
+- `createApprovalWaiterPromptFn`：注册等待器后立刻 emit `approval_pending` 事件（register-before-emit 保证前端收到事件时条目已存在）
+- 类型从 `../types` 导入 `HITLRequest`、从 `../agent/mainLoop` 导入 `LoopEvent`
+
+**TDD 流程：**
+1. RED：新建 `tests/approvalWaiter.test.ts`（7 个用例），运行失败 — `src/web/approvalWaiter` 模块不存在
+2. GREEN：新建 `src/web/approvalWaiter.ts`，7/7 测试通过
+3. 回归：`npm test` — 35 suites, 941 tests 全部通过
+4. 构建：`npm run build` — tsc 编译成功，无类型错误
+
+**Commit Hash：** `d31c25b`
+
+**人工干预：** 无。严格按计划中的代码实现。
+
+**学到的教训：**
+- `register` 中 `resolve` wrapper 需要先 `clearTimeout(timer)` 再 `resolve(value)`，防止超时回调在 resolve 后触发导致 Promise 二次 resolve 或条目重复删除
+- `register-before-emit` 顺序至关重要——前端收到 `approval_pending` 事件后应能立即通过 `/api/approvals/:id` resolve，若先 emit 再 register 则存在竞态窗口
+- `ApprovalWaiter` 由 `server.ts` 创建并注入 `createTaskExecutor`，确保 Web 审批接口与 agent 等待的 Promise 是同一对象
+
+## 2026-08-03 — Task 5: Bearer Token 鉴权中间件
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 5 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §2.2 认证设计
+
+**实现要点：**
+- `src/web/auth.ts`：新建模块，导出 `createAuthMiddleware(expectedToken)` 函数
+- 返回 Express 中间件，校验 `Authorization: Bearer <token>` 头
+- `expectedToken` 为空时拒绝所有 `/api/*` 请求（安全默认）
+- `/healthz` 不鉴权（由 `server.ts` 在中间件挂载前注册路由）
+
+**TDD 流程：**
+1. RED：安装依赖（`@types/express`、`supertest`、`@types/supertest`、`express`），新建 `tests/auth.test.ts`（5 个用例），运行失败 — `src/web/auth.ts` 模块不存在
+2. GREEN：新建 `src/web/auth.ts`，5/5 测试通过
+3. 回归：`npm test` — 36 suites, 946 tests 全部通过
+
+**人工干预：** 无。严格按计划中的代码实现。
+
+**学到的教训：**
+- 测试文件中 `import express` 需要 express 运行时依赖，仅安装 `@types/express` 不够，须同时安装 `express`
+- 中间件设计中 `expectedToken` 为空时拒绝所有请求，确保不配置 Token 时不会意外开放 API 访问
