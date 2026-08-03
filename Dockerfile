@@ -14,7 +14,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist/ ./dist/
 COPY --from=build /app/src/web/public/ ./dist/web/public/
-COPY bin/ ./bin/
 COPY config/ ./config/
 COPY examples/ ./examples/
 # 模板无 lockfile 且 jest 位于 devDependencies（scripts.test = jest），
