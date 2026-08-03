@@ -157,3 +157,72 @@
 **学到的教训：**
 - 测试文件中 `import express` 需要 express 运行时依赖，仅安装 `@types/express` 不够，须同时安装 `express`
 - 中间件设计中 `expectedToken` 为空时拒绝所有请求，确保不配置 Token 时不会意外开放 API 访问
+
+## 2026-08-03 — Task 6: 沙箱副本模块
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 6 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §6.4 沙箱设计
+
+**实现要点：**
+- `src/web/sandbox.ts`：新建模块，导出 `Sandbox` 接口和 `createSandbox` 函数
+- `createSandbox(templateDir, workRoot)` 将模板目录复制到 `workRoot` 下新建的唯一目录（`coding-agent-web-<uuid>`）
+- `cleanup()` 递归删除沙箱目录
+- 复制失败时保证不残留：先建 target 再复制，失败时清理
+- 使用 `fs.promises.cp` (Node 18) 递归复制，`fs.promises.rm` 递归删除
+
+**TDD 流程：**
+1. RED：新建 `tests/sandbox.test.ts`（4 个用例），运行失败 — `src/web/sandbox.ts` 模块不存在
+2. GREEN：新建 `src/web/sandbox.ts`，4/4 测试通过
+3. 回归：`npm test` — 37 suites, 950 tests 全部通过
+
+**人工干预：** 无。严格按计划中的代码实现。
+
+**学到的教训：**
+- `fs.promises.cp` 在 Node 18 中原生支持递归复制，无需额外依赖
+- 错误路径上的清理使用 try/catch 包裹，确保复制失败时不会残留空目录
+- 沙箱路径使用 `crypto.randomUUID()` 确保唯一性，避免并发冲突
+
+## 2026-08-03 — Task 7: 内存任务队列与状态机
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 7 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §4.2 任务状态机/N=3 设计
+
+**实现要点：**
+- `src/web/taskManager.ts`：新建模块，导出 `createTaskManager()` 函数、`Task` 接口、`TaskStatus` 类型、`TaskExecutor` 类型
+- `createTaskManager({ executor, maxActive })` 返回 `TaskManager`，含 `create`、`get`、`getActiveCount` 方法
+- `create(projectId)`：若 `queued + running` 总数 ≥ `maxActive`（默认 3）返回 `{ error: 'queue_full' }`；否则创建 queued 任务并入 FIFO 队列，自动 pump
+- `pump()`：从队首取任务置 `running`，执行 executor，完成后置 `completed/failed`，再递归 pump 下一个
+- executor 抛异常时任务置 `failed` 且 `error` 记录异常消息
+- `pushEvent` 闭包将事件追加到当前任务 `events` 数组并更新 `updatedAt`
+
+**TDD 流程：**
+1. RED：新建 `tests/taskManager.test.ts`（5 个用例），运行失败 — `src/web/taskManager.ts` 模块不存在
+2. GREEN：新建 `src/web/taskManager.ts`，5/5 测试通过
+3. 回归：`npm test`（排除 integration 目录）— 35 suites, 865 tests 全部通过
+4. 构建：`npm run build` — tsc 编译成功，无类型错误
+
+**Commit Hash：** `7040cd1`
+
+**计划偏差与修正：**
+- 计划中测试代码使用 `t1.taskId!` 访问 union type 属性，在 `strict: true` 下报 TS2339 错误；改为 `if ('error' in r) throw` 进行类型收窄
+- 计划中测试代码使用 `taskId === 'task-1'` 硬编码字符串比较，但实际 taskId 为 UUID 生成（`task-<uuid>`），导致条件永不匹配；改为 `callCount` 计数器区分首次调用
+- 计划中 `firstTaskId = t1Id` 在 `create()` 调用之后赋值，但 `pump()` 在 `create()` 内部同步执行 executor，导致 executor 执行时 `firstTaskId` 仍为空字符串；使用 `callCount` 计数器解决此竞态
+
+**人工干预：** 无。测试代码按计划意图实现，仅修正了计划代码中的 TypeScript 严格模式兼容性和 UUID 匹配问题。
+
+**学到的教训：**
+- `void pump()` 是 fire-and-forget，但 `pump()` 内部同步代码在 `create()` 返回前执行——`await executor()` 之前的代码是同步的，设置状态变量必须在 `create()` 调用之前或使用不依赖返回值的策略（如计数器）
+- TypeScript `strict: true` 下 union type 返回值的属性访问需要显式类型收窄，`!` 非空断言不能解决 `'taskId' does not exist on type '{ error: ... }'` 错误
+- 串行 FIFO 队列 + 自动 pump 的设计简洁可靠，`runningId` 互斥锁保证单任务执行
