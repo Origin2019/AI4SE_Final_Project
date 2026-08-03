@@ -303,3 +303,35 @@
 - `ServerOptions extends Omit<BuildAgentOptions, 'waiter'>` 的设计模式允许 `createApp` 接受除 `waiter` 外的所有 `BuildAgentOptions` 字段，并通过 `{ ...options, waiter }` 展开传给 `createTaskExecutor`
 - `ApprovalWaiter` 由 `createApp` 内部创建并注入 `createTaskExecutor`，确保 Web 的 `/api/approvals/:id` 与 agent 等待的 Promise 是同一对象——这是审批流程正确性的关键约束
 - 集成测试中 mock LLM 序列必须包含触发 HITL 的动作（如 `write` 到 `package.json`），否则 `approval_pending` 事件永远不会出现，测试会超时而非明确失败
+
+## 2026-08-03 — Task 10: 单页前端（index.html）
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- 无（静态内容，无 TDD 流程，计划明确 "无前置测试"）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 10 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §5 前端设计
+
+**实现要点：**
+- 完整重写 `src/web/public/index.html`：单页原生 JS 前端，无构建步骤
+- 功能：Token 输入框（localStorage 持久化）、项目下拉框（simple-bug / complex-bug）、开始修复按钮、事件时间线渲染、审批卡片（批准/拒绝按钮）、轮询 /api/tasks/:id（1.2s 间隔）
+- 状态管理：`token` 存 localStorage、`pollTimer` 控制轮询、`currentTaskId` 追踪当前任务
+- 错误处理：401 时停止轮询提示 Token 无效、429 提示队列满、创建失败提示状态码
+- 安全边界警告卡片：在页面顶部显著展示"命令黑名单 + tmp 副本不是安全隔离"等说明
+
+**计划偏差与修正：**
+- 计划代码中 `approve.text = '批准'` 和 `reject.text = '拒绝'` 使用了不存在的 DOM 属性 `text`，修正为 `approve.textContent = '批准'` 和 `reject.textContent = '拒绝'`（`text` 非标准 DOM 属性，修正后按钮文字可正常显示）
+
+**验证：**
+- `npx jest tests/server.test.ts` — 6/6 通过（含 `GET / 返回静态页` 断言，验证 `index.html` 被正确服务）
+
+**Commit Hash：** `1e70e29`
+
+**人工干预：** 发现 `text` → `textContent` 问题后向用户确认，获得修正授权。
+
+**学到的教训：**
+- 计划中的前端代码可能存在 DOM API 使用错误（如 `text` 属性），需在实际实现时仔细检查
+- 静态前端无需 TDD，但通过 server.test 的静态页断言间接覆盖了基本可用性
