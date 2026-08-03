@@ -1,10 +1,10 @@
 export { parseAction, ParsedAction, ActionParseResult } from './actionParser';
-export { runMainLoop, MainLoopOptions, MainLoopResult, MainLoopStatus } from './mainLoop';
+export { runMainLoop, MainLoopOptions, MainLoopResult, MainLoopStatus, LoopEvent } from './mainLoop';
 
 import { LLMProvider } from '../llm';
 import { GovernanceEngine } from '../governance';
 import { MemorySystem } from '../memory';
-import { runMainLoop, MainLoopResult } from './mainLoop';
+import { runMainLoop, MainLoopResult, LoopEvent } from './mainLoop';
 
 export interface AgentSystemOptions {
   llmProvider: LLMProvider;
@@ -16,6 +16,7 @@ export interface AgentSystemOptions {
   taskDescription?: string;
   timeoutMs?: number;
   testCommand?: string;
+  onEvent?: (event: LoopEvent) => void;
 }
 
 export interface AgentSystem {
@@ -35,6 +36,7 @@ export function createAgent(options: AgentSystemOptions): AgentSystem {
         taskDescription: options.taskDescription,
         timeoutMs: options.timeoutMs,
         testCommand: options.testCommand,
+        onEvent: options.onEvent,
       });
     },
   };
