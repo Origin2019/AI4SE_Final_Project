@@ -74,27 +74,33 @@ npm uninstall -g coding-agent-harness
 docker build -t coding-agent-harness .
 ```
 
-运行帮助：
+启动 Web 服务（默认入口，监听 3000 端口）：
 
 ```bash
-docker run --rm coding-agent-harness --help
+docker run --rm -p 3000:3000 coding-agent-harness
 ```
 
-挂载项目目录执行修复：
-
-```bash
-docker run --rm -v $(pwd):/workspace -w /workspace coding-agent-harness repair --project .
-```
-
-使用环境变量传入 API Key：
+带鉴权与 API Key 的完整启动：
 
 ```bash
 docker run --rm \
-  -v $(pwd):/workspace \
-  -w /workspace \
+  -p 3000:3000 \
+  -e WEB_AUTH_TOKEN=your-secret-token \
   -e CODING_AGENT_API_KEY=sk-xxx \
-  coding-agent-harness repair --project .
+  coding-agent-harness
 ```
+
+启动后访问 `http://localhost:3000` 使用 WebUI，`/healthz` 为健康检查端点。
+
+> **注意**：Docker 镜像的 `ENTRYPOINT` 已设为 `node dist/web/server.js`（Web 服务），
+> 因此 `docker run coding-agent-harness --help` 等 CLI 命令不会生效。
+> 如需在容器内运行 CLI，需显式覆盖 entrypoint：
+>
+> ```bash
+> docker run --rm --entrypoint node coding-agent-harness bin/coding-agent --help
+> ```
+>
+> 但推荐 CLI 场景使用 npm 全局安装（方式一），Docker 镜像以 Web 服务部署为主。
 
 ### 方式三：本地开发
 
