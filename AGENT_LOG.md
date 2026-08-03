@@ -225,4 +225,40 @@
 **学到的教训：**
 - `void pump()` 是 fire-and-forget，但 `pump()` 内部同步代码在 `create()` 返回前执行——`await executor()` 之前的代码是同步的，设置状态变量必须在 `create()` 调用之前或使用不依赖返回值的策略（如计数器）
 - TypeScript `strict: true` 下 union type 返回值的属性访问需要显式类型收窄，`!` 非空断言不能解决 `'taskId' does not exist on type '{ error: ... }'` 错误
-- 串行 FIFO 队列 + 自动 pump 的设计简洁可靠，`runningId` 互斥锁保证单任务执行
+## 2026-08-03 — Task 8: buildAgent 依赖装配（LLM 选择 + 沙箱 + failingTestOutput）
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 8 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §7 buildAgent 装配规则设计
+
+**实现要点：**
+- `src/web/buildAgent.ts`：新建模块，导出 `BuildAgentOptions` 接口和 `createTaskExecutor()` 函数
+- `createTaskExecutor` 返回 `TaskExecutor`：按 `projectId` 找到 `templatesRoot/<projectId>`，`createSandbox` 复制模板；通过 `acquireFailingTestOutput`（默认在沙箱内 `runTests` 取 stdout）得到 `failingTestOutput`
+- LLM 选择：注入的 `llmProvider` 优先；否则 `process.env.CODING_AGENT_API_KEY` 存在 → openai；否则**必须** mock（只读 `CODING_AGENT_API_KEY`，绝不回退 `OPENAI_API_KEY`）
+- 用 `createApprovalWaiterPromptFn(waiter, ...)` 注入 HITL，`ApprovalWaiter` 由 `server.ts` 创建并注入，`createTaskExecutor` 内部不得再创建
+- `createAgent({ ..., onEvent })` → `agent.run()` → finally 中 `sandbox.cleanup()`
+- `defaultAcquireFailingTestOutput` 在沙箱内运行 `runTests({ projectPath })` 并返回 `stdout || stderr || 'no test output'`
+
+**TDD 流程：**
+1. RED：新建 `tests/buildAgent.test.ts`（3 个用例），运行失败 — `src/web/buildAgent` 模块不存在
+2. GREEN：新建 `src/web/buildAgent.ts`，3/3 测试通过
+3. 回归：单元测试全部通过（34 suites，含 buildAgent、sandbox、approvalWaiter、taskManager、auth、mainLoopEvent、agentEventPassthrough、uuid 共 8 个相关套件 34 tests 全绿）
+4. 构建：`npm run build` — tsc 编译成功，无类型错误
+
+**Commit Hash：** `8ced7af`
+
+**计划偏差与修正：**
+- 计划中「治理拦截危险命令时发出 approval_pending」测试用例的 LLM 序列为 `write` 到 `package.json`（内容 `{}`）→ `test`，但 `write` 将 `package.json` 覆盖为 `{}` 后 `npm test` 无法找到 `scripts.test` 字段，导致测试失败而非预期完成。修正为：增加 `write` 到 `src/app.js` 修复 bug + `test` 动作增加 `command: 'node test.js'` 显式指定测试命令。
+
+**人工干预：** 无。测试代码按计划意图实现，仅修正了计划代码中的 LLM 响应序列与 `package.json` 覆盖冲突问题。
+
+**学到的教训：**
+- `write` 动作覆盖 `package.json` 时必须保留 `scripts.test` 字段，否则后续 `test` 动作的默认 `npm test` 会因缺失脚本而失败
+- `test` 动作可通过 `command` 字段显式指定测试命令，绕过 `package.json` 的 `scripts` 缺失
+- `ApprovalWaiter` 唯一性约束至关重要：由 `server.ts` 创建并注入 `createTaskExecutor`，确保 Web `/api/approvals/:id` 与 agent 等待的 Promise 是同一对象
+- `defaultAcquireFailingTestOutput` 在沙箱内运行 `runTests` 获取失败输出，模拟 CLI 中用户提供的 `--test-output`
