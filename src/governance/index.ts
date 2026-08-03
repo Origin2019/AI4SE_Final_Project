@@ -4,6 +4,7 @@ import { createHITLModule, HITLModuleOptions } from './hitlApproval';
 import type { HITLModule } from './hitlApproval';
 import { createRetryLimiter, RetryLimiter, RetryLimiterOptions } from './retryLimiter';
 import { createTimeoutController, TimeoutController, TimeoutControllerOptions } from './timeoutController';
+import * as crypto from 'crypto';
 
 export {
   checkDangerousCommand,
@@ -158,7 +159,7 @@ export function createGovernanceEngine(options?: GovernanceEngineOptions): Gover
 
     if (requiresApproval) {
       const hitlRequest = {
-        actionId: `action-${Date.now()}`,
+        actionId: `action-${crypto.randomUUID()}`,
         actionType: (request.actionType === 'command'
           ? 'command'
           : request.actionType === 'write'

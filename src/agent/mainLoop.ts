@@ -8,6 +8,7 @@ import { RepairAction } from '../types';
 import { ParsedAction } from './actionParser';
 import { ToolDispatchResult } from '../tools';
 import { HITLRequest } from '../types';
+import * as crypto from 'crypto';
 
 export type LoopEvent =
   | { type: 'started'; taskId: string }
@@ -50,7 +51,7 @@ export interface MainLoopResult {
 }
 
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return crypto.randomUUID();
 }
 
 function buildSystemPrompt(options: MainLoopOptions): string {
