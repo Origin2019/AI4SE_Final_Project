@@ -1,5 +1,156 @@
 <!DOCTYPE html>
 <html lang="zh">
-<head><meta charset="UTF-8"><title>Coding Agent Harness</title></head>
-<body><h1>Coding Agent Harness WebUI</h1><div id="app">placeholder</div></body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coding Agent Harness WebUI</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px; background: #0f172a; color: #e2e8f0; }
+    h1 { font-size: 1.4rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin: 12px 0; }
+    input, select, button { padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; margin-right: 8px; }
+    button { cursor: pointer; background: #2563eb; border: none; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .ev { border-left: 3px solid #475569; padding-left: 10px; margin: 8px 0; font-size: .9rem; white-space: pre-wrap; word-break: break-word; }
+    .ev.approval { border-color: #f59e0b; background: #3b2f10; padding: 10px; border-radius: 6px; }
+    .ev.completed { border-color: #22c55e; }
+    .ev.failed { border-color: #ef4444; }
+    .badge { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 10px; background: #334155; }
+    .warn { background: #431407; border: 1px solid #f59e0b; color: #fcd34d; padding: 10px; border-radius: 6px; font-size: .85rem; }
+    .status { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Coding Agent Harness WebUI</h1>
+  <p>受控演示版：单实例、单任务串行、内存状态（重启即丢）。</p>
+  <div class="warn">
+    <strong>安全边界：</strong>命令黑名单与 tmp 副本<em>不是安全隔离</em>。请勿在容器内放置高价值凭据，禁止扩为多实例。访问全部 API 需 Bearer Token。
+  </div>
+
+  <div class="card">
+    <label>访问 Token（存于 localStorage）：</label>
+    <input id="token" type="password" placeholder="WEB_AUTH_TOKEN" />
+    <button id="saveToken">保存 Token</button>
+    <span id="tokenStatus" style="margin-left:8px;font-size:.8rem;"></span>
+  </div>
+
+  <div class="card">
+    <label>项目：</label>
+    <select id="project">
+      <option value="simple-bug">simple-bug</option>
+      <option value="complex-bug">complex-bug</option>
+    </select>
+    <button id="start">开始修复</button>
+    <span id="queueStatus" class="status"></span>
+  </div>
+
+  <div id="timeline"></div>
+
+  <script>
+    const tokenInput = document.getElementById('token');
+    const saveBtn = document.getElementById('saveToken');
+    const startBtn = document.getElementById('start');
+    const projectSelect = document.getElementById('project');
+    const timeline = document.getElementById('timeline');
+    const queueStatus = document.getElementById('queueStatus');
+    const tokenStatus = document.getElementById('tokenStatus');
+
+    let token = localStorage.getItem('webui_token') || '';
+    let pollTimer = null;
+    let currentTaskId = null;
+
+    function setTokenStatus(msg) { tokenStatus.textContent = msg; }
+    function authHeaders() {
+      return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+    }
+    function appendEvent(ev) {
+      const div = document.createElement('div');
+      div.className = 'ev ' + ev.type;
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = ev.type;
+      div.appendChild(badge);
+      const body = document.createElement('div');
+      if (ev.type === 'started') body.textContent = '任务开始';
+      else if (ev.type === 'llm_response') body.textContent = 'LLM 响应: ' + ev.content;
+      else if (ev.type === 'action_proposed') body.textContent = '提议动作: ' + (ev.action ? ev.action.type : '?');
+      else if (ev.type === 'action_result') body.textContent = '动作结果: ' + JSON.stringify(ev.result && ev.result.result || ev.result);
+      else if (ev.type === 'approval_pending') {
+        body.textContent = '⚠ 待审批: ' + (ev.request && ev.request.description || ev.description);
+        const approve = document.createElement('button');
+        approve.textContent = '批准';
+        approve.onclick = () => resolveApproval(ev.actionId, true);
+        const reject = document.createElement('button');
+        reject.textContent = '拒绝';
+        reject.style.background = '#dc2626';
+        reject.onclick = () => resolveApproval(ev.actionId, false);
+        body.appendChild(approve);
+        body.appendChild(reject);
+      }
+      else if (ev.type === 'completed') {
+        const r = ev.result || {};
+        body.textContent = '✔ 修复完成: status=' + r.status + ', iterations=' + r.iterations;
+      }
+      else if (ev.type === 'failed') {
+        const r = ev.result || {};
+        body.textContent = '✘ 修复失败: status=' + r.status + (r.error ? ', ' + r.error : '');
+      }
+      div.appendChild(body);
+      timeline.appendChild(div);
+    }
+    async function resolveApproval(actionId, approved) {
+      try {
+        const res = await fetch('/api/approvals/' + actionId, {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ approved }),
+        });
+        if (!res.ok) { const j = await res.json().catch(() => ({})); alert('审批失败: ' + (j.error || res.status)); }
+      } catch (e) { alert('审批请求出错: ' + e.message); }
+    }
+    async function poll() {
+      if (!currentTaskId) return;
+      try {
+        const res = await fetch('/api/tasks/' + currentTaskId, { headers: authHeaders() });
+        if (res.status === 401) { stopPolling(); alert('Token 无效，请重新保存'); return; }
+        if (!res.ok) return;
+        const task = await res.json();
+        queueStatus.textContent = '状态: ' + task.status;
+        timeline.innerHTML = '';
+        (task.events || []).forEach(appendEvent);
+        if (task.status === 'completed' || task.status === 'failed') stopPolling();
+      } catch (e) { /* transient */ }
+    }
+    function startPolling(taskId) {
+      currentTaskId = taskId;
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(poll, 1200);
+      poll();
+    }
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      currentTaskId = null;
+    }
+    tokenInput.value = token;
+    if (token) setTokenStatus('已保存');
+    saveBtn.onclick = () => {
+      token = tokenInput.value.trim();
+      localStorage.setItem('webui_token', token);
+      setTokenStatus(token ? '已保存' : '已清空');
+    };
+    startBtn.onclick = async () => {
+      if (!token) { alert('请先保存访问 Token'); return; }
+      timeline.innerHTML = '';
+      startBtn.disabled = true;
+      try {
+        const res = await fetch('/api/tasks', {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ projectId: projectSelect.value }),
+        });
+        if (res.status === 401) { alert('Token 无效'); startBtn.disabled = false; return; }
+        if (res.status === 429) { alert('队列已满，请稍后再试'); startBtn.disabled = false; return; }
+        if (!res.ok) { alert('创建任务失败: ' + res.status); startBtn.disabled = false; return; }
+        const data = await res.json();
+        startPolling(data.taskId);
+      } catch (e) { alert('请求出错: ' + e.message); startBtn.disabled = false; }
+    };
+  </script>
+</body>
 </html>
