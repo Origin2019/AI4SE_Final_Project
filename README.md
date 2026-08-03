@@ -115,6 +115,28 @@ npm link
 coding-agent --help
 ```
 
+## 线上 WebUI
+
+本项目提供受控演示版 WebUI，公网地址：**<待 Render 部署后回填，如 https://xxx.onrender.com>**
+
+- 功能：选择内置 demo 项目（simple-bug / complex-bug），在网页上发起修复、观看进度时间线、对危险操作进行 HITL 审批、查看最终结果。
+- 鉴权：访问 /api/* 需携带 Bearer Token（与部署环境变量 WEB_AUTH_TOKEN 一致）。/healthz 不鉴权。
+- 无真实 LLM Key 时自动回退为确定性 mock LLM（演示治理拦截与反馈闭环，零成本零凭据）。
+
+## 部署架构与 CI/CD
+
+- **实例形态**：单实例、单任务串行；任务/事件/审批状态全部存内存，进程重启即丢失（Render 免费层休眠/重启会导致进行中的任务丢失）。
+- **架构**：浏览器 → Express（Bearer Token 鉴权）→ 内存任务队列 → 沙箱副本（examples/ 只读模板复制到容器 tmp）→ 现有 harness 内核（Agent 主循环 + 治理 + 反馈）→ LLM。
+- **部署**：Render Web Service（Docker），健康检查 /healthz，监听 0.0.0.0:${PORT}。**GitHub 为主仓库**，Render 从 GitHub 自动部署（render.yaml Blueprint 触发）。
+- **CI/CD**：GitHub Actions（.github/workflows/ci.yml）含 unit-test（npm test + build）与 build（Docker build 验证）两个 job，确保镜像可在 CI 构建通过。
+- **环境变量**（Render Secrets，不进镜像/日志）：WEB_AUTH_TOKEN（必需）、CODING_AGENT_API_KEY（可选）。
+
+## 安全边界（重要）
+
+- 命令黑名单 + tmp 副本**不是安全隔离**：`runCommand` 在容器内执行任意 shell，`readFile`/`writeFile` 仅为路径前缀围栏。
+- 请勿在容器内放置高价值凭据；本部署仅含可选 demo key，缺失时回退 mock。
+- 禁止扩为多实例（无分布式锁、无共享存储，多实例必然产生竞态）。
+
 ## 运行命令
 
 ### 初始化配置
