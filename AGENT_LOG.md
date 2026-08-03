@@ -262,3 +262,44 @@
 - `test` 动作可通过 `command` 字段显式指定测试命令，绕过 `package.json` 的 `scripts` 缺失
 - `ApprovalWaiter` 唯一性约束至关重要：由 `server.ts` 创建并注入 `createTaskExecutor`，确保 Web `/api/approvals/:id` 与 agent 等待的 Promise 是同一对象
 - `defaultAcquireFailingTestOutput` 在沙箱内运行 `runTests` 获取失败输出，模拟 CLI 中用户提供的 `--test-output`
+
+## 2026-08-03 — Task 9: Express 服务（server.ts）
+
+**时间戳：** 2026-08-03
+
+**触发的 Superpowers 技能：**
+- `test-driven-development`：严格执行 TDD 流程（红 → 绿 → 重构）
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 9 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §4.1 API 端点、§5 系统架构设计
+
+**实现要点：**
+- `src/web/server.ts`：新建模块，导出 `createApp(options)` 和 `startServer()` 函数
+- `createApp`：创建 Express 应用，挂载路由：`GET /healthz`（不鉴权）、`POST /api/tasks`（创建任务）、`GET /api/tasks/:id`（轮询任务状态）、`POST /api/approvals/:id`（审批）、`express.static`（静态前端）
+- `startServer`：从环境变量读取配置（`PORT`、`WEB_AUTH_TOKEN`、`EXAMPLES_DIR`、`PUBLIC_DIR`、`TEST_COMMAND`），监听 `0.0.0.0:${PORT}`
+- `ServerOptions` 扩展 `Omit<BuildAgentOptions, 'waiter'>`，新增 `authToken`、`publicDir`、`maxActive`
+- `ApprovalWaiter` 由 `createApp` 内部创建并注入 `createTaskExecutor`，确保 Web 审批接口与 agent 等待的 Promise 是同一对象
+- `src/web/index.ts`：统一导出 web 模块所有公共接口
+- `src/index.ts`：追加 `export * from './web'` 将 web 模块纳入主入口
+- `src/web/public/index.html`：占位静态页（Task 10 完整实现）
+
+**TDD 流程：**
+1. RED：创建占位 `index.html`，新建 `tests/server.test.ts`（6 个用例），运行失败 — `src/web/server.ts` 模块不存在
+2. GREEN：新建 `src/web/server.ts`、`src/web/index.ts`，修改 `src/index.ts`，6/6 测试通过
+3. 回归：`npm test` — 40 suites, 964 tests 全部通过
+4. 构建：`npm run build` — tsc 编译成功，无类型错误
+
+**计划偏差与修正：**
+- 计划中 `ServerOptions` 未包含 `maxActive` 字段，但 `createTaskManager` 调用处使用了 `options.maxActive`；为 `ServerOptions` 新增 `maxActive?: number` 字段
+- 计划中 `req.params.id` 直接传给 `taskManager.get()` 和 `waiter.resolve()`，但 Express 5 中 `req.params` 值为 `string | string[]` 类型；使用 `as string` 类型断言
+- 计划中 `server.ts` 导入了 `LLMProvider` 但未使用，已移除未使用的导入
+- 计划测试代码中 `mockLLM()` 返回 `write` 到 `src/app.js` → `test`，均不触发 HITL，但集成测试期望 `approval_pending` 事件；修正为：`write` 到 `src/app.js`（无 HITL）→ `write` 到 `package.json`（触发 HITL，受保护文件）→ `test`（审批通过后运行测试）
+
+**人工干预：** 无。测试代码按计划意图实现，仅修正了计划代码中的类型错误和 HITL 触发缺失问题。
+
+**学到的教训：**
+- Express 5 中 `req.params` 类型为 `{ [key: string]: string | string[] }`，与 Express 4 的 `{ [key: string]: string }` 不同，需显式类型断言
+- `ServerOptions extends Omit<BuildAgentOptions, 'waiter'>` 的设计模式允许 `createApp` 接受除 `waiter` 外的所有 `BuildAgentOptions` 字段，并通过 `{ ...options, waiter }` 展开传给 `createTaskExecutor`
+- `ApprovalWaiter` 由 `createApp` 内部创建并注入 `createTaskExecutor`，确保 Web 的 `/api/approvals/:id` 与 agent 等待的 Promise 是同一对象——这是审批流程正确性的关键约束
+- 集成测试中 mock LLM 序列必须包含触发 HITL 的动作（如 `write` 到 `package.json`），否则 `approval_pending` 事件永远不会出现，测试会超时而非明确失败
