@@ -4238,3 +4238,49 @@ npm run build
 - GitHub Actions 托管 Runner（ubuntu-latest）自带 Docker daemon，`docker build` 直接可用，无需 dind 或 privileged 模式
 - 删除 `.gitlab-ci.yml` 是必要的——GitLab Runner 只监控 GitLab 仓库，对 GitHub 主仓库不生效，保留会误导
 - README 中公网 URL 留待 Task 13 Render 部署后回填，属交付时序依赖
+
+## 2026-08-03 — Task 13: 线上部署（Render）与机制演示收尾
+
+**时间戳：** 2026-08-03
+
+**状态：** ⏳ 等待 GitHub remote、Render 账号授权与 Secrets 配置
+
+**触发的 Superpowers 技能：**
+- `executing-plans`：按计划步骤执行 Task 13
+
+**关键 prompt / context 配置：**
+- 遵循 `docs/superpowers/plans/2026-08-02-webui-deployment-plan.md` 中 Task 13 的完整步骤
+- 遵循 `docs/superpowers/specs/2026-08-02-webui-deployment-design.md` 中 §9 部署与 CI/CD 设计
+
+**当前进度：**
+
+| 步骤 | 状态 | 说明 |
+|------|------|------|
+| Step 1: `git push origin main` | ⏳ 等待 | 当前无 git remote 配置，需手动添加 GitHub remote |
+| Step 2: Render 部署 | ⏳ 等待 | 需 Render 账号、连接 GitHub 仓库、配置 Secrets |
+| Step 3: 回填 README 公网 URL | ⏳ 等待 | 待部署完成后获取 `https://xxx.onrender.com` URL |
+| Step 4: 更新 AGENT_LOG.md | ✅ 已完成 | 本条目即为部署记录 |
+| Step 5: 最终验证 | ✅ 本地通过 | `npm run build` 通过；`npm test` 40 suites 964 tests 通过 |
+
+**本地验证结果：**
+- `npm run build` → tsc 编译成功，无类型错误
+- `npm test` → 40 suites, 964 tests 全部通过
+- 代码已就绪，等待部署环境
+
+**待手动完成的操作：**
+1. 配置 GitHub remote：`git remote add origin <repo-url>`
+2. `git push origin main` 推送代码
+3. 在 Render Dashboard 创建 Web Service（连接 GitHub 仓库，Docker 部署）
+4. 配置 Render Secrets：`WEB_AUTH_TOKEN`（必需）、`CODING_AGENT_API_KEY`（可选）
+5. 验证 `/healthz` 返回 `{"ok":true}`
+6. 回填 README.md 公网 URL
+7. 提交最终 README 更新
+
+**Commit Hash：** 待部署后提交
+
+**人工干预：** 用户确认由手动处理 GitHub remote、Render 账号授权与 Secrets 配置
+
+**学到的教训：**
+- Render 部署依赖 GitHub 仓库连接，本地开发阶段无法完成
+- 部署步骤涉及第三方服务授权，需开发者手动操作
+- 本地验证（build + test）可在部署前确保代码质量
