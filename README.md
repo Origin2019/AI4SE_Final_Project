@@ -123,7 +123,7 @@ coding-agent --help
 
 ## 线上 WebUI
 
-本项目提供受控演示版 WebUI，公网地址：**<待部署：需配置 GitHub remote、Render 账号授权与 Secrets（WEB_AUTH_TOKEN / CODING_AGENT_API_KEY）>**
+本项目提供受控演示版 WebUI，公网地址：**https://coding-agent-harness-id77.onrender.com**
 
 - 功能：选择内置 demo 项目（simple-bug / complex-bug），在网页上发起修复、观看进度时间线、对危险操作进行 HITL 审批、查看最终结果。
 - 鉴权：访问 /api/* 需携带 Bearer Token（与部署环境变量 WEB_AUTH_TOKEN 一致）。/healthz 不鉴权。

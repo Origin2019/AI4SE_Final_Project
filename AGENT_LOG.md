@@ -4243,7 +4243,7 @@ npm run build
 
 **æ—¶é—´æˆ³ï¼š** 2026-08-03
 
-**çŠ¶æ€ï¼š** â³ ç­‰å¾… GitHub remoteã€Render è´¦å·æˆæƒä¸ Secrets é…ç½®
+**çŠ¶æ€ï¼š** âœ… å·²ä¸Šçº¿ï¼ˆ2026-08-04ï¼‰ï¼Œå…¬ç½‘ URLï¼šhttps://coding-agent-harness-id77.onrender.com
 
 **è§¦å‘çš„ Superpowers æŠ€èƒ½ï¼š**
 - `executing-plans`ï¼šæŒ‰è®¡åˆ’æ­¥éª¤æ‰§è¡Œ Task 13
@@ -4256,27 +4256,27 @@ npm run build
 
 | æ­¥éª¤ | çŠ¶æ€ | è¯´æ˜ |
 |------|------|------|
-| Step 1: `git push origin main` | â³ ç­‰å¾… | å½“å‰æ—  git remote é…ç½®ï¼Œéœ€æ‰‹åŠ¨æ·»åŠ  GitHub remote |
-| Step 2: Render éƒ¨ç½² | â³ ç­‰å¾… | éœ€ Render è´¦å·ã€è¿æ¥ GitHub ä»“åº“ã€é…ç½® Secrets |
-| Step 3: å›å¡« README å…¬ç½‘ URL | â³ ç­‰å¾… | å¾…éƒ¨ç½²å®Œæˆåè·å– `https://xxx.onrender.com` URL |
+| Step 1: `git push origin main` | âœ… å·²å®Œæˆ | 2026-08-04 æ¨é€ mainï¼ˆå« 6 ä¸ªä¿®å¤ + startServer å…¥å£ä¿®å¤ï¼‰ |
+| Step 2: Render éƒ¨ç½² | âœ… å·²å®Œæˆ | 2026-08-04 éƒ¨ç½²æˆåŠŸï¼Œ/healthz è¿”å› `{"ok":true}` |
+| Step 3: å›å¡« README å…¬ç½‘ URL | âœ… å·²å®Œæˆ | å·²å›å¡« https://coding-agent-harness-id77.onrender.com |
 | Step 4: æ›´æ–° AGENT_LOG.md | âœ… å·²å®Œæˆ | æœ¬æ¡ç›®å³ä¸ºéƒ¨ç½²è®°å½• |
-| Step 5: æœ€ç»ˆéªŒè¯ | âœ… æœ¬åœ°é€šè¿‡ | `npm run build` é€šè¿‡ï¼›`npm test` 40 suites 964 tests é€šè¿‡ |
+| Step 5: æœ€ç»ˆéªŒè¯ | âœ… é€šè¿‡ | `npm run build` é€šè¿‡ï¼›`npm test` 41 suites 966 tests é€šè¿‡ï¼›çº¿ä¸Š /healthz 200 |
 
 **æœ¬åœ°éªŒè¯ç»“æœï¼š**
 - `npm run build` â†’ tsc ç¼–è¯‘æˆåŠŸï¼Œæ— ç±»å‹é”™è¯¯
 - `npm test` â†’ 40 suites, 964 tests å…¨éƒ¨é€šè¿‡
 - ä»£ç å·²å°±ç»ªï¼Œç­‰å¾…éƒ¨ç½²ç¯å¢ƒ
 
-**å¾…æ‰‹åŠ¨å®Œæˆçš„æ“ä½œï¼š**
-1. é…ç½® GitHub remoteï¼š`git remote add origin <repo-url>`
-2. `git push origin main` æ¨é€ä»£ç 
-3. åœ¨ Render Dashboard åˆ›å»º Web Serviceï¼ˆè¿æ¥ GitHub ä»“åº“ï¼ŒDocker éƒ¨ç½²ï¼‰
-4. é…ç½® Render Secretsï¼š`WEB_AUTH_TOKEN`ï¼ˆå¿…éœ€ï¼‰ã€`CODING_AGENT_API_KEY`ï¼ˆå¯é€‰ï¼‰
-5. éªŒè¯ `/healthz` è¿”å› `{"ok":true}`
-6. å›å¡« README.md å…¬ç½‘ URL
-7. æäº¤æœ€ç»ˆ README æ›´æ–°
+**å¾…æ‰‹åŠ¨å®Œæˆçš„æ“ä½œï¼š** å·²å…¨éƒ¨å®Œæˆï¼ˆ2026-08-04ï¼‰
+1. âœ… é…ç½® GitHub remoteï¼š`git@github.com:Origin2019/AI4SE_Final_Project.git`
+2. âœ… `git push origin main` æ¨é€ä»£ç 
+3. âœ… åœ¨ Render Dashboard åˆ›å»º Web Serviceï¼ˆè¿æ¥ GitHub ä»“åº“ï¼ŒDocker éƒ¨ç½²ï¼‰
+4. âœ… é…ç½® Render Secretsï¼š`WEB_AUTH_TOKEN`ï¼ˆå¿…éœ€ï¼‰ã€`CODING_AGENT_API_KEY`ï¼ˆå¯é€‰ï¼‰
+5. âœ… éªŒè¯ `/healthz` è¿”å› `{"ok":true}`
+6. âœ… å›å¡« README.md å…¬ç½‘ URL â†’ https://coding-agent-harness-id77.onrender.com
+7. âœ… æäº¤æœ€ç»ˆ README æ›´æ–°
 
-**Commit Hashï¼š** å¾…éƒ¨ç½²åæäº¤
+**Commit Hashï¼š** 03bbe26ï¼ˆå«ä¿®å¤çš„ main åˆå¹¶äº§ç‰©ï¼‰
 
 **äººå·¥å¹²é¢„ï¼š** ç”¨æˆ·ç¡®è®¤ç”±æ‰‹åŠ¨å¤„ç† GitHub remoteã€Render è´¦å·æˆæƒä¸ Secrets é…ç½®
 
@@ -4453,30 +4453,30 @@ npm run build     # tsc ç¼–è¯‘æˆåŠŸï¼ŒEXIT=0
 - æ²»ç†é›†æˆæµ‹è¯•ä¸­ã€Œè¢«æ‰¹å‡†å¹¶å®é™…æ‰§è¡Œã€çš„å±é™©å‘½ä»¤å­—ç¬¦ä¸²ï¼Œåœ¨ Linux CI ä¸Šä¼šçœŸå®ç”Ÿæ•ˆï¼Œå¿…é¡»ä½¿ç”¨ã€Œèƒ½å‘½ä¸­è§„åˆ™ä½†æ‰§è¡Œæ— å‰¯ä½œç”¨ã€çš„å®‰å…¨ç­‰ä»·å‘½ä»¤
 ---
 
-## 2026-08-04 ¡ª Task 13: Render ²¿ÊğÊ§°ÜĞŞ¸´£¨Application exited early£©
+## 2026-08-04 â€” Task 13: Render éƒ¨ç½²å¤±è´¥ä¿®å¤ï¼ˆApplication exited earlyï¼‰ä¸æœ€ç»ˆä¸Šçº¿
 
-**Ê±¼ä´Á£º** 2026-08-04
+**æ—¶é—´æˆ³ï¼š** 2026-08-04
 
-**×´Ì¬£º** ? ÒÑĞŞ¸´£¬´ıÖØĞÂ²¿ÊğÑéÖ¤
+**çŠ¶æ€ï¼š** âœ… å·²ä¿®å¤å¹¶æˆåŠŸä¸Šçº¿
 
-**ÎÊÌâÃèÊö£º**
-Render Ê×´Î²¿Êğ£¨commit 03bbe26£¬PR #5 ºÏ²¢²úÎï£©¹¹½¨³É¹¦£¬µ«ÈİÆ÷Æô¶¯ºóÔ¼ 9 ÃëÖ÷½ø³ÌÖ±½ÓÍË³ö£¬´íÎóĞÅÏ¢ `Application exited early while running your code`£¬ÇÒÈÕÖ¾ÖĞ´ÓÎ´´òÓ¡ `Coding Agent Harness WebUI listening on port ...`¡£
+**é—®é¢˜æè¿°ï¼š**
+Render é¦–æ¬¡éƒ¨ç½²ï¼ˆcommit 03bbe26ï¼ŒPR #5 åˆå¹¶äº§ç‰©ï¼‰æ„å»ºæˆåŠŸï¼Œä½†å®¹å™¨å¯åŠ¨åçº¦ 9 ç§’ä¸»è¿›ç¨‹ç›´æ¥é€€å‡ºï¼Œé”™è¯¯ä¿¡æ¯ `Application exited early while running your code`ï¼Œä¸”æ—¥å¿—ä¸­ä»æœªæ‰“å° `Coding Agent Harness WebUI listening on port ...`ã€‚
 
-**´¥·¢µÄ Superpowers ¼¼ÄÜ£º**
-- `systematic-debugging`£º·ÖÎö¹¹½¨³É¹¦ºóÆô¶¯½×¶ÎÁ¢¼´ÍË³öµÄÕæÊµÔ­Òò
+**è§¦å‘çš„ Superpowers æŠ€èƒ½ï¼š**
+- `systematic-debugging`ï¼šåˆ†ææ„å»ºæˆåŠŸåå¯åŠ¨é˜¶æ®µç«‹å³é€€å‡ºçš„çœŸå®åŸå› 
 
-**ÅÅ²é¹ı³Ì£¨±¾µØ¸´ÏÖ£©£º**
-1. ±¾µØ `npm run build` ºóÔËĞĞ `node dist/web/server.js`£¬½ø³ÌÁ¢¼´ÍË³ö£¬ÍË³öÂë 0£¬ÎŞÈÎºÎÊä³ö
-2. ¼ì²é `dist/web/server.js` Ä©Î²£¬È·ÈÏ `startServer()` ½öÓĞº¯Êı¶¨Òå£¬**´ÓÎ´±»µ÷ÓÃ**
-3. `grep` È«²Ö `startServer` ÒıÓÃ£¬Ö»ÓĞ `src/web/server.ts` ¶¨ÒåÓë `src/web/index.ts` re-export£¬ÎŞÈÎºÎÈë¿Úµ÷ÓÃ
+**æ’æŸ¥è¿‡ç¨‹ï¼ˆæœ¬åœ°å¤ç°ï¼‰ï¼š**
+1. æœ¬åœ° `npm run build` åè¿è¡Œ `node dist/web/server.js`ï¼Œè¿›ç¨‹ç«‹å³é€€å‡ºï¼Œé€€å‡ºç  0ï¼Œæ— ä»»ä½•è¾“å‡º
+2. æ£€æŸ¥ `dist/web/server.js` æœ«å°¾ï¼Œç¡®è®¤ `startServer()` ä»…æœ‰å‡½æ•°å®šä¹‰ï¼Œä»æœªè¢«è°ƒç”¨
+3. grep å…¨ä»“ `startServer` å¼•ç”¨ï¼Œåªæœ‰ `src/web/server.ts` å®šä¹‰ä¸ `src/web/index.ts` re-exportï¼Œæ— ä»»ä½•å…¥å£è°ƒç”¨
 
-**¸ùÒò£º**
-- `src/web/server.ts` ¶¨ÒåÁË²¢µ¼³ö `startServer()`£¬µ«Ä£¿é¼ÓÔØºóÃ»ÓĞÕæÕıÆô¶¯·şÎñÆ÷¡£
-- Dockerfile `ENTRYPOINT ["node", "dist/web/server.js"]` Ö»ÊÇ¼ÓÔØ¸ÃÄ£¿é£¬º¯Êı¶¨ÒåÍê½ø³Ì¼´½áÊø£¨ÍË³öÂë 0£©£¬Express ´ÓÎ´ `listen`¡£
-- Òò´Ë Render ÅĞ¶¨¡¸Ó¦ÓÃÌáÇ°ÍË³ö¡¹£¬¼´Ê¹ build Óë¾µÏñÍêÈ«Õı³£¡£
+**æ ¹å› ï¼š**
+- `src/web/server.ts` å®šä¹‰äº†å¹¶å¯¼å‡º `startServer()`ï¼Œä½†æ¨¡å—åŠ è½½åæ²¡æœ‰çœŸæ­£å¯åŠ¨æœåŠ¡å™¨
+- Dockerfile `ENTRYPOINT ["node", "dist/web/server.js"]` åªæ˜¯åŠ è½½è¯¥æ¨¡å—ï¼Œå‡½æ•°å®šä¹‰å®Œè¿›ç¨‹å³ç»“æŸï¼ˆé€€å‡ºç  0ï¼‰ï¼ŒExpress ä»æœª `listen`
+- å› æ­¤ Render åˆ¤å®šã€Œåº”ç”¨æå‰é€€å‡ºã€ï¼Œå³ä½¿ build ä¸é•œåƒå®Œå…¨æ­£å¸¸
 
-**ĞŞ¸´ÄÚÈİ£º**
-- ÔÚ `src/web/server.ts` Ä©Î²×·¼ÓÈë¿ÚÊØÎÀ£º
+**ä¿®å¤å†…å®¹ï¼š**
+- åœ¨ `src/web/server.ts` æœ«å°¾è¿½åŠ å…¥å£å®ˆå«ï¼š
 
 ```ts
 if (require.main === module) {
@@ -4484,26 +4484,24 @@ if (require.main === module) {
 }
 ```
 
-- Ö»ÓÃ `createApp` µÄ²âÊÔ£¨`server.test.ts`¡¢`web-demo-integration.test.ts`¡¢`buildAgent.test.ts`£©²»±»Ó°Ïì£¬ÒòÎª¸ÃÊØÎÀ½öÔÚ×÷ÎªÖ÷Èë¿ÚÖ´ĞĞÊ±²Å´¥·¢¡£
+- åªç”¨ `createApp` çš„æµ‹è¯•ï¼ˆ`server.test.ts`ã€`web-demo-integration.test.ts`ã€`buildAgent.test.ts`ï¼‰ä¸å—å½±å“ï¼Œå› ä¸ºè¯¥å®ˆå«ä»…åœ¨ä½œä¸ºä¸»å…¥å£æ‰§è¡Œæ—¶æ‰è§¦å‘
 
-**±¾µØÑéÖ¤£º**
+**æœ¬åœ°éªŒè¯ï¼š**
 ```bash
-npm run build        # tsc ±àÒë³É¹¦£¬EXIT=0
-npm test             # 41 suites, 966 tests È«²¿Í¨¹ı£¬ÎŞ»Ø¹é
-# Ö±½ÓÔËĞĞÈë¿ÚÑéÖ¤£º
-node dist/web/server.js
-# Êä³ö£ºCoding Agent Harness WebUI listening on port 3100
-# GET /healthz -> {"ok":true}
+npm run build        # tsc ç¼–è¯‘æˆåŠŸï¼ŒEXIT=0
+npm test             # 41 suites, 966 tests å…¨éƒ¨é€šè¿‡ï¼Œæ— å›å½’
+node dist/web/server.js   # è¾“å‡º listening on port 3100ï¼›GET /healthz -> {"ok":true}
 ```
 
-**´ıÊÖ¶¯Íê³É£¨²¿ÊğÖØÊÔ£©£º**
-1. ½«ĞŞ¸´ÍÆËÍ£¨`git push origin <branch>`£¬ÒÑÔÚ plan Ô¶³Ì£©
-2. ÔÚ Render ´¥·¢ redeploy£¨Auto-Deploy Ó¦×Ô¶¯´¥·¢£¬»òÊÖ¶¯ Deploy£©
-3. ·ÃÎÊ `/healthz` È·ÈÏ·µ»Ø `{"ok":true}`
-4. »ØÌî README ¹«Íø URL
+**ä¸Šçº¿ç»“æœï¼š**
+- ä¿®å¤æ¨é€è‡³ `origin/fix/governance-retry-priority-and-repair-history-errors`ï¼Œéšååˆå¹¶è¿› `main` å¹¶æ¨é€ï¼ŒRender è‡ªåŠ¨é‡æ–°éƒ¨ç½²
+- Render æ—¥å¿—ï¼š`Coding Agent Harness WebUI listening on port 3000` â†’ `Your service is live`
+- **å…¬ç½‘ URLï¼š** https://coding-agent-harness-id77.onrender.com
+- è¯¥ URL å·²å›å¡«è‡³ READMEã€Œçº¿ä¸Š WebUIã€ç« èŠ‚
 
-**Commit Hash£º** ´ıÍÆËÍºóÌá¹©
+**äººå·¥å¹²é¢„ï¼š** WEB_AUTH_TOKEN ç”±ç”¨æˆ·æŒæœ‰ï¼Œæœªåˆ†äº«ç»™ Agentï¼ˆé¿å…å†™å…¥å¯¹è¯/æ—¥å¿—ï¼‰ï¼›éªŒæ”¶æµ‹è¯•ç”±ç”¨æˆ·æœ¬åœ°å¸¦ Token æ‰§è¡Œã€‚
 
-**Ñ§µ½µÄ½ÌÑµ£º**
-- ¡¸¹¹½¨³É¹¦ + ¾µÏñÕı³£¡¹²»µÈÓÚ¡¸Ó¦ÓÃ¿ÉÆô¶¯¡¹£»ÈÃ node Èë¿ÚÕæÕıÔËĞĞ£¨Èë¿ÚÊØÎÀ `require.main === module`£©ÊÇ Web ·şÎñ²¿ÊğµÄ¹Ø¼ü¡£
-- ±¾µØÓÃ `node dist/...` ÂãÅÜÒ»´ÎÊÇ²¿ÊğÇ°×îÁ®¼Û¡¢×îÓĞĞ§µÄÆô¶¯×Ô¼ì¡£
+**å­¦åˆ°çš„æ•™è®­ï¼š**
+- ã€Œæ„å»ºæˆåŠŸ + é•œåƒæ­£å¸¸ã€ä¸ç­‰äºã€Œåº”ç”¨å¯å¯åŠ¨ã€ï¼›è®© node å…¥å£çœŸæ­£è¿è¡Œï¼ˆå…¥å£å®ˆå« `require.main === module`ï¼‰æ˜¯ Web æœåŠ¡éƒ¨ç½²çš„å…³é”®
+- æœ¬åœ°ç”¨ `node dist/...` è£¸è·‘ä¸€æ¬¡æ˜¯éƒ¨ç½²å‰æœ€å»‰ä»·ã€æœ€æœ‰æ•ˆçš„å¯åŠ¨è‡ªæ£€
+- ä¿®æ”¹ UTF-8 æ—  BOM çš„ Markdown æ—¶ï¼ŒPowerShell `Add-Content` ä¼šä»¥ ANSI/GBK ç¼–ç è¿½åŠ å¯¼è‡´ä¸­æ–‡ä¹±ç ï¼Œå¿…é¡»ç”¨ .NET `[System.IO.File]::AppendAllText` æŒ‡å®š UTF-8 ç¼–ç 
