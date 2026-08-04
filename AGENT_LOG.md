@@ -4451,3 +4451,59 @@ npm run build     # tsc ç¼–è¯‘æˆåŠŸï¼ŒEXIT=0
 **å­¦åˆ°çš„æ•™è®­ï¼š**
 - ã€ŒWindows ç‹¬æœ‰æ— æ•ˆè·¯å¾„ï¼ˆ`Z:\`ï¼‰ã€åœ¨ Linux CI ä¸Šä¼šé€€åŒ–ä¸ºå¯åˆ›å»ºç›¸å¯¹è·¯å¾„ï¼Œè·¨å¥—ä»¶å…±äº«æ–‡ä»¶å¯¼è‡´çŠ¶æ€æ³„æ¼â€”â€”æµ‹è¯•å¿…é¡»ä½¿ç”¨å¹³å°æ— å…³çš„æ— æ•ˆè·¯å¾„ï¼ˆå¦‚çˆ¶çº§ä¸ºæ™®é€šæ–‡ä»¶ï¼‰
 - æ²»ç†é›†æˆæµ‹è¯•ä¸­ã€Œè¢«æ‰¹å‡†å¹¶å®é™…æ‰§è¡Œã€çš„å±é™©å‘½ä»¤å­—ç¬¦ä¸²ï¼Œåœ¨ Linux CI ä¸Šä¼šçœŸå®ç”Ÿæ•ˆï¼Œå¿…é¡»ä½¿ç”¨ã€Œèƒ½å‘½ä¸­è§„åˆ™ä½†æ‰§è¡Œæ— å‰¯ä½œç”¨ã€çš„å®‰å…¨ç­‰ä»·å‘½ä»¤
+---
+
+## 2026-08-04 ¡ª Task 13: Render ²¿ÊğÊ§°ÜĞŞ¸´£¨Application exited early£©
+
+**Ê±¼ä´Á£º** 2026-08-04
+
+**×´Ì¬£º** ? ÒÑĞŞ¸´£¬´ıÖØĞÂ²¿ÊğÑéÖ¤
+
+**ÎÊÌâÃèÊö£º**
+Render Ê×´Î²¿Êğ£¨commit 03bbe26£¬PR #5 ºÏ²¢²úÎï£©¹¹½¨³É¹¦£¬µ«ÈİÆ÷Æô¶¯ºóÔ¼ 9 ÃëÖ÷½ø³ÌÖ±½ÓÍË³ö£¬´íÎóĞÅÏ¢ `Application exited early while running your code`£¬ÇÒÈÕÖ¾ÖĞ´ÓÎ´´òÓ¡ `Coding Agent Harness WebUI listening on port ...`¡£
+
+**´¥·¢µÄ Superpowers ¼¼ÄÜ£º**
+- `systematic-debugging`£º·ÖÎö¹¹½¨³É¹¦ºóÆô¶¯½×¶ÎÁ¢¼´ÍË³öµÄÕæÊµÔ­Òò
+
+**ÅÅ²é¹ı³Ì£¨±¾µØ¸´ÏÖ£©£º**
+1. ±¾µØ `npm run build` ºóÔËĞĞ `node dist/web/server.js`£¬½ø³ÌÁ¢¼´ÍË³ö£¬ÍË³öÂë 0£¬ÎŞÈÎºÎÊä³ö
+2. ¼ì²é `dist/web/server.js` Ä©Î²£¬È·ÈÏ `startServer()` ½öÓĞº¯Êı¶¨Òå£¬**´ÓÎ´±»µ÷ÓÃ**
+3. `grep` È«²Ö `startServer` ÒıÓÃ£¬Ö»ÓĞ `src/web/server.ts` ¶¨ÒåÓë `src/web/index.ts` re-export£¬ÎŞÈÎºÎÈë¿Úµ÷ÓÃ
+
+**¸ùÒò£º**
+- `src/web/server.ts` ¶¨ÒåÁË²¢µ¼³ö `startServer()`£¬µ«Ä£¿é¼ÓÔØºóÃ»ÓĞÕæÕıÆô¶¯·şÎñÆ÷¡£
+- Dockerfile `ENTRYPOINT ["node", "dist/web/server.js"]` Ö»ÊÇ¼ÓÔØ¸ÃÄ£¿é£¬º¯Êı¶¨ÒåÍê½ø³Ì¼´½áÊø£¨ÍË³öÂë 0£©£¬Express ´ÓÎ´ `listen`¡£
+- Òò´Ë Render ÅĞ¶¨¡¸Ó¦ÓÃÌáÇ°ÍË³ö¡¹£¬¼´Ê¹ build Óë¾µÏñÍêÈ«Õı³£¡£
+
+**ĞŞ¸´ÄÚÈİ£º**
+- ÔÚ `src/web/server.ts` Ä©Î²×·¼ÓÈë¿ÚÊØÎÀ£º
+
+```ts
+if (require.main === module) {
+  startServer();
+}
+```
+
+- Ö»ÓÃ `createApp` µÄ²âÊÔ£¨`server.test.ts`¡¢`web-demo-integration.test.ts`¡¢`buildAgent.test.ts`£©²»±»Ó°Ïì£¬ÒòÎª¸ÃÊØÎÀ½öÔÚ×÷ÎªÖ÷Èë¿ÚÖ´ĞĞÊ±²Å´¥·¢¡£
+
+**±¾µØÑéÖ¤£º**
+```bash
+npm run build        # tsc ±àÒë³É¹¦£¬EXIT=0
+npm test             # 41 suites, 966 tests È«²¿Í¨¹ı£¬ÎŞ»Ø¹é
+# Ö±½ÓÔËĞĞÈë¿ÚÑéÖ¤£º
+node dist/web/server.js
+# Êä³ö£ºCoding Agent Harness WebUI listening on port 3100
+# GET /healthz -> {"ok":true}
+```
+
+**´ıÊÖ¶¯Íê³É£¨²¿ÊğÖØÊÔ£©£º**
+1. ½«ĞŞ¸´ÍÆËÍ£¨`git push origin <branch>`£¬ÒÑÔÚ plan Ô¶³Ì£©
+2. ÔÚ Render ´¥·¢ redeploy£¨Auto-Deploy Ó¦×Ô¶¯´¥·¢£¬»òÊÖ¶¯ Deploy£©
+3. ·ÃÎÊ `/healthz` È·ÈÏ·µ»Ø `{"ok":true}`
+4. »ØÌî README ¹«Íø URL
+
+**Commit Hash£º** ´ıÍÆËÍºóÌá¹©
+
+**Ñ§µ½µÄ½ÌÑµ£º**
+- ¡¸¹¹½¨³É¹¦ + ¾µÏñÕı³£¡¹²»µÈÓÚ¡¸Ó¦ÓÃ¿ÉÆô¶¯¡¹£»ÈÃ node Èë¿ÚÕæÕıÔËĞĞ£¨Èë¿ÚÊØÎÀ `require.main === module`£©ÊÇ Web ·şÎñ²¿ÊğµÄ¹Ø¼ü¡£
+- ±¾µØÓÃ `node dist/...` ÂãÅÜÒ»´ÎÊÇ²¿ÊğÇ°×îÁ®¼Û¡¢×îÓĞĞ§µÄÆô¶¯×Ô¼ì¡£

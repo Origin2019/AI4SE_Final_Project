@@ -85,3 +85,7 @@ export function startServer(): void {
     console.log(`Coding Agent Harness WebUI listening on port ${port}`);
   });
 }
+
+if (require.main === module) {
+  startServer();
+}
