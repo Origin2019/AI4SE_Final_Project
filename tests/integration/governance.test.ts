@@ -844,7 +844,7 @@ describe('Task 28: Integration Testing - Governance', () => {
       });
 
       const responses = [
-        JSON.stringify({ action: 'command', command: 'rm -rf /tmp' }),
+        JSON.stringify({ action: 'command', command: 'rm -rf /project-dir-staging' }),
         JSON.stringify({ action: 'write', filePath: '.env', content: 'KEY=val' }),
         JSON.stringify({ action: 'test' }),
       ];
@@ -873,7 +873,7 @@ describe('Task 28: Integration Testing - Governance', () => {
       });
 
       const responses1 = [
-        JSON.stringify({ action: 'command', command: 'rm -rf /tmp' }),
+        JSON.stringify({ action: 'command', command: 'rm -rf /project-dir-staging' }),
       ];
       const agent1 = createAgent({
         llmProvider: createSequentialLLM(responses1),
@@ -888,7 +888,7 @@ describe('Task 28: Integration Testing - Governance', () => {
       expect(result1.status).toBe('user_rejected');
 
       const responses2 = [
-        JSON.stringify({ action: 'command', command: 'rm -rf /tmp' }),
+        JSON.stringify({ action: 'command', command: 'rm -rf /project-dir-staging' }),
         JSON.stringify({ action: 'test' }),
       ];
       const agent2 = createAgent({

@@ -440,10 +440,17 @@ describe('Task 18.2: HITL History (持久化)', () => {
     });
 
     it('无效路径下 addEntry 不应抛出异常', async () => {
-      const tempPath = path.join('Z:\\invalid_drive_zzz', 'history.json');
-      const history = createHITLHistory({ storagePath: tempPath });
-      await history.addEntry(makeEntry({ actionId: 'err-1' }));
-      expect(await history.getCount()).toBe(1);
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hitl-history-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const tempPath = path.join(blocker, 'history.json');
+        const history = createHITLHistory({ storagePath: tempPath });
+        await history.addEntry(makeEntry({ actionId: 'err-1' }));
+        expect(await history.getCount()).toBe(1);
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
   });
 

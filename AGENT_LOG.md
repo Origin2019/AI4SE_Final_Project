@@ -4390,3 +4390,63 @@ README.md 第 69-97 行（"方式二：Docker 容器"）仍展示过期的 CLI �
 ```
 
 **Commit Hash：** 待推送
+
+---
+
+## 2026-08-04 — GitHub Actions unit-test 失败修复（Linux CI 跨平台测试修正）
+
+**时间戳：** 2026-08-04
+
+**问题描述：**
+
+GitHub Actions（`.github/workflows/ci.yml`，`ubuntu-latest`）的 `unit-test` job 报告 2 个测试套件、3 个用例失败：
+
+1. `tests/integration/governance.test.ts`（2 个用例）：
+   - 「多次危险命令写入应正常完成（HITL全部批准）」
+   - 「先危险命令被拒绝，后续相同操作在新Agent中应独立判断」
+2. `tests/repairHistory.test.ts`（1 个用例）：
+   - 「无效路径下 addEntry 不应抛出异常」（`getCount()` 期望 1 实际 2）
+
+本地 Windows 全部通过，失败仅在 Linux CI 出现，判定为跨平台环境差异问题。
+
+**根因分析（systematic-debugging）：**
+
+**根因 1 — governance 集成测试在 Linux 上真实执行 `rm -rf /tmp`：**
+`tests/integration/governance.test.ts` 中两个用例的 HITL promptFn 返回 `'Y'`（批准），批准后 agent 通过 `runCommand` 在 Linux CI 上**真实执行** `rm -rf /tmp`，删除了 GitHub Actions Runner 的共享 `/tmp` 目录（含其他并行 jest worker 的临时目录、npm 缓存等），导致级联失败。Windows 上 `rm -rf /tmp` 不是合法命令，静默失败，因此从未暴露。被 HITL 拒绝（`'N'`）或用例中的 `rm -rf /tmp` 从未实际执行，安全。
+
+**根因 2 — `Z:\invalid_drive_zzz` 在 Linux 上是可创建的相对路径：**
+`path.join('Z:\\invalid_drive_zzz', 'history.json')` 在 Windows 上指向不存在的 `Z:` 盘（持久化静默失败，符合测试预期）；但在 Linux 上 `Z:\invalid_drive_zzz` 是**工作目录下的合法相对路径**，会被真实创建。`hitlHistory.test.ts` 与 `repairHistory.test.ts` 使用**完全相同**的 `Z:\invalid_drive_zzz/history.json`，跨套件共享文件导致记录泄漏，`getCount()` 在一次 `addEntry` 后返回 2。
+
+**修复内容（全部为测试修正，源码 `persist()`/`checkAction()` 行为本身正确无需改动）：**
+
+1. **`tests/integration/governance.test.ts`** — 将 3 处被 HITL 批准的 `command: 'rm -rf /tmp'` 改为 `command: 'rm -rf /project-dir-staging'`：
+   - 仍命中 `rm\s+-rf` 规则（HITL 审批流程、approvalCount 断言完全不变）
+   - 实际执行时只删除不存在的 `/project-dir-staging`（exit 0，无副作用），在 Linux/Windows 均安全
+
+2. **`tests/repairHistory.test.ts`** — 「无效路径下 addEntry 不应抛出异常」：
+   - 不再依赖 Windows 盘符语义，改为「路径父级是普通文件」的跨平台无效路径：
+     `mkdtempSync` 建临时目录 → 写入 `blocker` 文件 → `storagePath = path.join(blocker, 'history.json')`
+   - 在 Windows/Linux 上 `mkdir(<blocker>)` 均报 EEXIST/ENOTDIR，`persist()` 静默失败、内存记录保留，`getCount()` 恒为 1
+
+3. **`tests/hitlHistory.test.ts`** — 同样的跨平台无效路径修正（消除与 repairHistory 共享 `Z:\invalid_drive_zzz/history.json` 的污染源）
+
+4. **`tests/configManager.test.ts`** — 2 个无效路径用例（save / set）改为同款跨平台无效路径
+
+5. **`tests/memoryIntegration.test.ts`** — 2 个无效路径用例改为同款跨平台无效路径
+
+**验证（本地 Windows）：**
+
+```bash
+npm test          # 41 suites, 966 tests 全部通过
+npm run build     # tsc 编译成功，EXIT=0
+```
+
+**分支与 PR：**
+- 分支：`fix/governance-retry-priority-and-repair-history-errors`
+- 推送至远程仓库并创建 PR → main
+
+**人工干预：** 无。
+
+**学到的教训：**
+- 「Windows 独有无效路径（`Z:\`）」在 Linux CI 上会退化为可创建相对路径，跨套件共享文件导致状态泄漏——测试必须使用平台无关的无效路径（如父级为普通文件）
+- 治理集成测试中「被批准并实际执行」的危险命令字符串，在 Linux CI 上会真实生效，必须使用「能命中规则但执行无副作用」的安全等价命令
