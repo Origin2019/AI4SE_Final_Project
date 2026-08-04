@@ -384,12 +384,19 @@ describe('Task 17: Repair History', () => {
     });
 
     it('无效路径下 addEntry 不应抛出异常', async () => {
-      const tempPath = path.join('Z:\\invalid_drive_zzz', 'history.json');
-      const history = createRepairHistory({ storagePath: tempPath });
-      // 不应抛出异常
-      await history.addEntry(makeEntry({ taskId: 'task-err' }));
-      // 内存中仍应有记录
-      expect(await history.getCount()).toBe(1);
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-history-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const tempPath = path.join(blocker, 'history.json');
+        const history = createRepairHistory({ storagePath: tempPath });
+        // 不应抛出异常
+        await history.addEntry(makeEntry({ taskId: 'task-err' }));
+        // 内存中仍应有记录
+        expect(await history.getCount()).toBe(1);
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
   });
 

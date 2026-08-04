@@ -1,0 +1,6 @@
+unit-test:
+  image: node:18
+  script:
+    - npm ci
+    - npm test
+    - npm run build

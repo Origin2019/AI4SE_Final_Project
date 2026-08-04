@@ -374,43 +374,57 @@ describe('Task 19: Memory System Integration', () => {
     });
 
     it('无效路径下写入不应抛出异常', async () => {
-      const invalidDir = path.join('Z:\\invalid_drive_zzz', 'memory');
-      // 不应抛出异常
-      const ms = createMemorySystem({ storageDir: invalidDir });
-      expect(ms).toBeDefined();
-      expect(ms.getRepairHistory()).toBeDefined();
-      expect(ms.getConfigManager()).toBeDefined();
-      expect(ms.getHITLHistory()).toBeDefined();
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const invalidDir = path.join(blocker, 'memory');
+        // 不应抛出异常
+        const ms = createMemorySystem({ storageDir: invalidDir });
+        expect(ms).toBeDefined();
+        expect(ms.getRepairHistory()).toBeDefined();
+        expect(ms.getConfigManager()).toBeDefined();
+        expect(ms.getHITLHistory()).toBeDefined();
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
 
     it('无效路径下各子系统操作不应崩溃', async () => {
-      const invalidDir = path.join('Z:\\invalid_drive_zzz', 'memory');
-      const ms = createMemorySystem({ storageDir: invalidDir });
-      const rh = ms.getRepairHistory() as Record<string, (...args: unknown[]) => Promise<unknown>>;
-      const cm = ms.getConfigManager() as Record<string, (...args: unknown[]) => Promise<unknown>>;
-      const hh = ms.getHITLHistory() as Record<string, (...args: unknown[]) => Promise<unknown>>;
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const invalidDir = path.join(blocker, 'memory');
+        const ms = createMemorySystem({ storageDir: invalidDir });
+        const rh = ms.getRepairHistory() as Record<string, (...args: unknown[]) => Promise<unknown>>;
+        const cm = ms.getConfigManager() as Record<string, (...args: unknown[]) => Promise<unknown>>;
+        const hh = ms.getHITLHistory() as Record<string, (...args: unknown[]) => Promise<unknown>>;
 
-      await rh.addEntry({
-        taskId: 'task-1',
-        description: 'desc',
-        status: 'completed',
-        actions: [],
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-        completedAt: new Date('2026-01-01T01:00:00Z'),
-      });
-      await cm.set('key', 'value');
-      await hh.addEntry({
-        actionId: 'action-1',
-        actionType: 'command',
-        description: 'cmd',
-        details: {},
-        approved: true,
-        timestamp: new Date('2026-01-01T00:00:00Z'),
-      });
+        await rh.addEntry({
+          taskId: 'task-1',
+          description: 'desc',
+          status: 'completed',
+          actions: [],
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          completedAt: new Date('2026-01-01T01:00:00Z'),
+        });
+        await cm.set('key', 'value');
+        await hh.addEntry({
+          actionId: 'action-1',
+          actionType: 'command',
+          description: 'cmd',
+          details: {},
+          approved: true,
+          timestamp: new Date('2026-01-01T00:00:00Z'),
+        });
 
-      expect(await rh.getCount()).toBe(1);
-      expect(await cm.get('key')).toBe('value');
-      expect(await hh.getCount()).toBe(1);
+        expect(await rh.getCount()).toBe(1);
+        expect(await cm.get('key')).toBe('value');
+        expect(await hh.getCount()).toBe(1);
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
   });
 

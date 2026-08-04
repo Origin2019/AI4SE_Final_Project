@@ -7,6 +7,7 @@ import { createLLMProvider, LLMProvider } from '../llm';
 import { createGovernanceEngine } from '../governance';
 import { createMemorySystem } from '../memory';
 import { runTests } from '../tools/runTests';
+import { createDemoMockLLM } from './demoMock';
 
 export interface BuildAgentOptions {
   templatesRoot: string;
@@ -36,7 +37,7 @@ export function createTaskExecutor(options: BuildAgentOptions): TaskExecutor {
         options.llmProvider ??
         (process.env.CODING_AGENT_API_KEY
           ? createLLMProvider({ type: 'openai', openai: { apiKey: process.env.CODING_AGENT_API_KEY } })
-          : createLLMProvider({ type: 'mock' }));
+          : createDemoMockLLM(projectId));
 
       const governanceEngine = createGovernanceEngine({
         hitlOptions: {

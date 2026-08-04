@@ -377,15 +377,29 @@ describe('Task 18.1: Configuration Manager', () => {
     });
 
     it('无效路径下 save 不应抛出异常', async () => {
-      const tempPath = path.join('Z:\\invalid_drive_zzz', 'config.json');
-      const cm = createConfigManager({ configPath: tempPath });
-      await expect(cm.save({ timeoutMs: 5000 })).resolves.not.toThrow();
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'config-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const tempPath = path.join(blocker, 'config.json');
+        const cm = createConfigManager({ configPath: tempPath });
+        await expect(cm.save({ timeoutMs: 5000 })).resolves.not.toThrow();
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
 
     it('无效路径下 set 不应抛出异常', async () => {
-      const tempPath = path.join('Z:\\invalid_drive_zzz', 'config.json');
-      const cm = createConfigManager({ configPath: tempPath });
-      await expect(cm.set('key', 'value')).resolves.not.toThrow();
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'config-invalid-'));
+      try {
+        const blocker = path.join(baseDir, 'blocker');
+        fs.writeFileSync(blocker, 'block');
+        const tempPath = path.join(blocker, 'config.json');
+        const cm = createConfigManager({ configPath: tempPath });
+        await expect(cm.set('key', 'value')).resolves.not.toThrow();
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
     });
   });
 
