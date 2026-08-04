@@ -4443,7 +4443,8 @@ npm run build     # tsc 编译成功，EXIT=0
 
 **分支与 PR：**
 - 分支：`fix/governance-retry-priority-and-repair-history-errors`
-- 推送至远程仓库并创建 PR → main
+- 已推送至远程：`origin/fix/governance-retry-priority-and-repair-history-errors`
+- PR 创建入口（`gh` CLI 未安装，需手动在 GitHub 创建）：https://github.com/Origin2019/AI4SE_Final_Project/pull/new/fix/governance-retry-priority-and-repair-history-errors
 
 **人工干预：** 无。
 
