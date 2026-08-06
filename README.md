@@ -518,4 +518,4 @@ npm test -- --testPathPattern="integration/(governance|feedbackLoop)"
 ---
 
 *项目版本：1.0.0*
-*最后更新：2026-08-02*
+*最后更新：2026-08-06*
