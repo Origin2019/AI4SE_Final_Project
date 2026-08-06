@@ -4243,7 +4243,7 @@ npm run build
 
 **时间戳：** 2026-08-03
 
-**状态：** ✅ 已上线（2026-08-04），公网 URL：https://coding-agent-harness-id77.onrender.com
+**状态：** ⏳ 等待 GitHub remote、Render 账号授权与 Secrets 配置
 
 **触发的 Superpowers 技能：**
 - `executing-plans`：按计划步骤执行 Task 13
@@ -4256,27 +4256,27 @@ npm run build
 
 | 步骤 | 状态 | 说明 |
 |------|------|------|
-| Step 1: `git push origin main` | ✅ 已完成 | 2026-08-04 推送 main（含 6 个修复 + startServer 入口修复） |
-| Step 2: Render 部署 | ✅ 已完成 | 2026-08-04 部署成功，/healthz 返回 `{"ok":true}` |
-| Step 3: 回填 README 公网 URL | ✅ 已完成 | 已回填 https://coding-agent-harness-id77.onrender.com |
+| Step 1: `git push origin main` | ⏳ 等待 | 当前无 git remote 配置，需手动添加 GitHub remote |
+| Step 2: Render 部署 | ⏳ 等待 | 需 Render 账号、连接 GitHub 仓库、配置 Secrets |
+| Step 3: 回填 README 公网 URL | ⏳ 等待 | 待部署完成后获取 `https://xxx.onrender.com` URL |
 | Step 4: 更新 AGENT_LOG.md | ✅ 已完成 | 本条目即为部署记录 |
-| Step 5: 最终验证 | ✅ 通过 | `npm run build` 通过；`npm test` 41 suites 966 tests 通过；线上 /healthz 200 |
+| Step 5: 最终验证 | ✅ 本地通过 | `npm run build` 通过；`npm test` 40 suites 964 tests 通过 |
 
 **本地验证结果：**
 - `npm run build` → tsc 编译成功，无类型错误
 - `npm test` → 40 suites, 964 tests 全部通过
 - 代码已就绪，等待部署环境
 
-**待手动完成的操作：** 已全部完成（2026-08-04）
-1. ✅ 配置 GitHub remote：`git@github.com:Origin2019/AI4SE_Final_Project.git`
-2. ✅ `git push origin main` 推送代码
-3. ✅ 在 Render Dashboard 创建 Web Service（连接 GitHub 仓库，Docker 部署）
-4. ✅ 配置 Render Secrets：`WEB_AUTH_TOKEN`（必需）、`CODING_AGENT_API_KEY`（可选）
-5. ✅ 验证 `/healthz` 返回 `{"ok":true}`
-6. ✅ 回填 README.md 公网 URL → https://coding-agent-harness-id77.onrender.com
-7. ✅ 提交最终 README 更新
+**待手动完成的操作：**
+1. 配置 GitHub remote：`git remote add origin <repo-url>`
+2. `git push origin main` 推送代码
+3. 在 Render Dashboard 创建 Web Service（连接 GitHub 仓库，Docker 部署）
+4. 配置 Render Secrets：`WEB_AUTH_TOKEN`（必需）、`CODING_AGENT_API_KEY`（可选）
+5. 验证 `/healthz` 返回 `{"ok":true}`
+6. 回填 README.md 公网 URL
+7. 提交最终 README 更新
 
-**Commit Hash：** 03bbe26（含修复的 main 合并产物）
+**Commit Hash：** 待部署后提交
 
 **人工干预：** 用户确认由手动处理 GitHub remote、Render 账号授权与 Secrets 配置
 
@@ -4284,224 +4284,3 @@ npm run build
 - Render 部署依赖 GitHub 仓库连接，本地开发阶段无法完成
 - 部署步骤涉及第三方服务授权，需开发者手动操作
 - 本地验证（build + test）可在部署前确保代码质量
-
----
-
-## 2026-08-03 — Web Demo Mock 修复：无 Key 时的确定性演示
-
-**时间戳：** 2026-08-03
-
-**问题描述：**
-`src/web/buildAgent.ts` 在没有 `CODING_AGENT_API_KEY` 时使用默认 mock（`createLLMProvider({ type: 'mock' })`），默认返回 `'This is a mock LLM response.'` 纯文本，actionParser 无法解析为 JSON action，导致任务不断解析失败并以 `max_iterations` 结束。这与 README 所称"零凭据下演示治理拦截与反馈闭环"不一致，也不能满足 A.6 的确定性机制演示。
-
-**触发的 Superpowers 技能：**
-- `brainstorming`：探索项目上下文，分析当前 mock 行为和治理流程，确认设计方向
-
-**修复内容：**
-
-1. **新增 `src/web/demoMock.ts`** — Web 专用确定性 Demo Mock
-   - `createDemoMockLLM(projectId)` 返回按调用次数依次输出确定性 JSON action 的 LLMProvider
-   - **simple-bug 动作序列**：read `src/calculator.ts` → write 修复 → write `package.json`（触发 HITL）→ `npm install` → test
-   - **complex-bug 动作序列**：read `src/service.ts` → write 修复 service.ts（2 个 bug）→ write 修复 `src/validator.ts`（email regex）→ write `package.json`（触发 HITL）→ `npm install` → test
-   - 每次调用返回有效的 JSON action，actionParser 可正确解析
-
-2. **修改 `src/web/buildAgent.ts`**
-   - 导入 `createDemoMockLLM`
-   - 无 API Key 且无注入 LLM 时，使用 `createDemoMockLLM(projectId)` 替代 `createLLMProvider({ type: 'mock' })`
-
-3. **新增 `tests/web-demo-integration.test.ts`** — 不注入真实 Key 的 Web 全流程集成测试
-   - 测试 1：`approval_pending → 批准 → completed`（前端可稳定展示完整流程）
-   - 测试 2：`approval_pending → 拒绝 → failed`（验证拒绝后状态为 `user_rejected`）
-   - 均通过 `createApp()` 不注入 `llmProvider`，依赖 demo mock 的确定性行为
-
-4. **更新 `tests/buildAgent.test.ts`**
-   - 旧测试"未配置 key 时应使用 mock"期望 `max_iterations` 结束
-   - 新测试改为验证 demo mock 返回 JSON action（非纯文本）且包含 `approval_pending` 事件
-
-**验证：**
-```bash
-npm run build    # tsc 编译成功
-npm test         # 41 suites, 968 tests 全部通过
-```
-
-**关键设计决策：**
-- demo mock 的 `write` 到 `package.json` 触发 HITL（受保护文件），审批后可继续执行，完整展示治理闭环
-- demo mock 中 `npm install --no-audit --no-fund` 减少不必要的 npm 输出
-- 集成测试使用 `testCommand: 'node test.js'` 避免依赖 jest 安装，确保快速执行
-
-**Commit Hash：** `8118583`
-
----
-
-## 2026-08-03 — 恢复最小 .gitlab-ci.yml 兼容文件
-
-**时间戳：** 2026-08-03
-
-**问题描述：**
-在 Task 12 中，`.gitlab-ci.yml` 被删除（因 GitHub 为主仓库，GitLab Runner 对 GitHub 仓库不生效）。但《项目须知》最终交付清单字面要求仓库含 `.gitlab-ci.yml`，且必须有名为 `unit-test` 的 job。为避免按清单验收时失分，需恢复一个最小兼容版。
-
-**修复内容：**
-
-1. **新建 `.gitlab-ci.yml`**
-   - 仅含一个 `unit-test` job
-   - 使用 `node:18` 镜像
-   - 执行 `npm ci` → `npm test` → `npm run build`
-   - GitHub Actions（`.github/workflows/ci.yml`）仍作为实际主 CI
-
-2. **分支与 PR**
-   - 分支：`fix/add-gitlab-ci-compat`
-   - 推送至远程仓库
-   - PR 链接：https://github.com/Origin2019/AI4SE_Final_Project/pull/new/fix/add-gitlab-ci-compat
-
-**验证：**
-```bash
-npm test         # 41 suites, 968 tests 全部通过
-npm run build    # tsc 编译成功
-```
-
-**Commit Hash：** `2ca43b4`
-
----
-
-## 2026-08-03 — README Docker 示例修正：CLI → Web 服务
-
-**时间戳：** 2026-08-03
-
-**问题描述：**
-README.md 第 69-97 行（"方式二：Docker 容器"）仍展示过期的 CLI 启动命令（`docker run coding-agent-harness --help`、`docker run coding-agent-harness repair ...`），但 Dockerfile 的 `ENTRYPOINT` 已变为 `["node", "dist/web/server.js"]`（Web 服务），这些命令不会执行 CLI。
-
-**修复内容：**
-
-1. **README.md（修改）**
-   - 替换 Docker 示例为 Web 服务启动方式：`-p 3000:3000` 端口映射
-   - 添加 `WEB_AUTH_TOKEN` 环境变量配置示例
-   - 说明 `/healthz` 健康检查端点
-   - 添加 blockquote 提示：说明 ENTRYPOINT 已改为 Web 服务，CLI 命令需 `--entrypoint` 覆盖
-   - 提供 CLI 覆盖示例：`docker run --rm --entrypoint node coding-agent-harness bin/coding-agent --help`
-   - 推荐 CLI 场景使用 npm 全局安装，Docker 以 Web 部署为主
-
-2. **分支与 PR**
-   - 分支：`fix/readme-docker-cli`
-   - 推送至远程仓库并创建 PR
-
-**验证：**
-```bash
-# README 语法检查通过
-```
-
-**Commit Hash：** 待推送
-
----
-
-## 2026-08-04 — GitHub Actions unit-test 失败修复（Linux CI 跨平台测试修正）
-
-**时间戳：** 2026-08-04
-
-**问题描述：**
-
-GitHub Actions（`.github/workflows/ci.yml`，`ubuntu-latest`）的 `unit-test` job 报告 2 个测试套件、3 个用例失败：
-
-1. `tests/integration/governance.test.ts`（2 个用例）：
-   - 「多次危险命令写入应正常完成（HITL全部批准）」
-   - 「先危险命令被拒绝，后续相同操作在新Agent中应独立判断」
-2. `tests/repairHistory.test.ts`（1 个用例）：
-   - 「无效路径下 addEntry 不应抛出异常」（`getCount()` 期望 1 实际 2）
-
-本地 Windows 全部通过，失败仅在 Linux CI 出现，判定为跨平台环境差异问题。
-
-**根因分析（systematic-debugging）：**
-
-**根因 1 — governance 集成测试在 Linux 上真实执行 `rm -rf /tmp`：**
-`tests/integration/governance.test.ts` 中两个用例的 HITL promptFn 返回 `'Y'`（批准），批准后 agent 通过 `runCommand` 在 Linux CI 上**真实执行** `rm -rf /tmp`，删除了 GitHub Actions Runner 的共享 `/tmp` 目录（含其他并行 jest worker 的临时目录、npm 缓存等），导致级联失败。Windows 上 `rm -rf /tmp` 不是合法命令，静默失败，因此从未暴露。被 HITL 拒绝（`'N'`）或用例中的 `rm -rf /tmp` 从未实际执行，安全。
-
-**根因 2 — `Z:\invalid_drive_zzz` 在 Linux 上是可创建的相对路径：**
-`path.join('Z:\\invalid_drive_zzz', 'history.json')` 在 Windows 上指向不存在的 `Z:` 盘（持久化静默失败，符合测试预期）；但在 Linux 上 `Z:\invalid_drive_zzz` 是**工作目录下的合法相对路径**，会被真实创建。`hitlHistory.test.ts` 与 `repairHistory.test.ts` 使用**完全相同**的 `Z:\invalid_drive_zzz/history.json`，跨套件共享文件导致记录泄漏，`getCount()` 在一次 `addEntry` 后返回 2。
-
-**修复内容（全部为测试修正，源码 `persist()`/`checkAction()` 行为本身正确无需改动）：**
-
-1. **`tests/integration/governance.test.ts`** — 将 3 处被 HITL 批准的 `command: 'rm -rf /tmp'` 改为 `command: 'rm -rf /project-dir-staging'`：
-   - 仍命中 `rm\s+-rf` 规则（HITL 审批流程、approvalCount 断言完全不变）
-   - 实际执行时只删除不存在的 `/project-dir-staging`（exit 0，无副作用），在 Linux/Windows 均安全
-
-2. **`tests/repairHistory.test.ts`** — 「无效路径下 addEntry 不应抛出异常」：
-   - 不再依赖 Windows 盘符语义，改为「路径父级是普通文件」的跨平台无效路径：
-     `mkdtempSync` 建临时目录 → 写入 `blocker` 文件 → `storagePath = path.join(blocker, 'history.json')`
-   - 在 Windows/Linux 上 `mkdir(<blocker>)` 均报 EEXIST/ENOTDIR，`persist()` 静默失败、内存记录保留，`getCount()` 恒为 1
-
-3. **`tests/hitlHistory.test.ts`** — 同样的跨平台无效路径修正（消除与 repairHistory 共享 `Z:\invalid_drive_zzz/history.json` 的污染源）
-
-4. **`tests/configManager.test.ts`** — 2 个无效路径用例（save / set）改为同款跨平台无效路径
-
-5. **`tests/memoryIntegration.test.ts`** — 2 个无效路径用例改为同款跨平台无效路径
-
-**验证（本地 Windows）：**
-
-```bash
-npm test          # 41 suites, 966 tests 全部通过
-npm run build     # tsc 编译成功，EXIT=0
-```
-
-**分支与 PR：**
-- 分支：`fix/governance-retry-priority-and-repair-history-errors`
-- 已推送至远程：`origin/fix/governance-retry-priority-and-repair-history-errors`
-- PR 创建入口（`gh` CLI 未安装，需手动在 GitHub 创建）：https://github.com/Origin2019/AI4SE_Final_Project/pull/new/fix/governance-retry-priority-and-repair-history-errors
-
-**人工干预：** 无。
-
-**学到的教训：**
-- 「Windows 独有无效路径（`Z:\`）」在 Linux CI 上会退化为可创建相对路径，跨套件共享文件导致状态泄漏——测试必须使用平台无关的无效路径（如父级为普通文件）
-- 治理集成测试中「被批准并实际执行」的危险命令字符串，在 Linux CI 上会真实生效，必须使用「能命中规则但执行无副作用」的安全等价命令
----
-
-## 2026-08-04 — Task 13: Render 部署失败修复（Application exited early）与最终上线
-
-**时间戳：** 2026-08-04
-
-**状态：** ✅ 已修复并成功上线
-
-**问题描述：**
-Render 首次部署（commit 03bbe26，PR #5 合并产物）构建成功，但容器启动后约 9 秒主进程直接退出，错误信息 `Application exited early while running your code`，且日志中从未打印 `Coding Agent Harness WebUI listening on port ...`。
-
-**触发的 Superpowers 技能：**
-- `systematic-debugging`：分析构建成功后启动阶段立即退出的真实原因
-
-**排查过程（本地复现）：**
-1. 本地 `npm run build` 后运行 `node dist/web/server.js`，进程立即退出，退出码 0，无任何输出
-2. 检查 `dist/web/server.js` 末尾，确认 `startServer()` 仅有函数定义，从未被调用
-3. grep 全仓 `startServer` 引用，只有 `src/web/server.ts` 定义与 `src/web/index.ts` re-export，无任何入口调用
-
-**根因：**
-- `src/web/server.ts` 定义了并导出 `startServer()`，但模块加载后没有真正启动服务器
-- Dockerfile `ENTRYPOINT ["node", "dist/web/server.js"]` 只是加载该模块，函数定义完进程即结束（退出码 0），Express 从未 `listen`
-- 因此 Render 判定「应用提前退出」，即使 build 与镜像完全正常
-
-**修复内容：**
-- 在 `src/web/server.ts` 末尾追加入口守卫：
-
-```ts
-if (require.main === module) {
-  startServer();
-}
-```
-
-- 只用 `createApp` 的测试（`server.test.ts`、`web-demo-integration.test.ts`、`buildAgent.test.ts`）不受影响，因为该守卫仅在作为主入口执行时才触发
-
-**本地验证：**
-```bash
-npm run build        # tsc 编译成功，EXIT=0
-npm test             # 41 suites, 966 tests 全部通过，无回归
-node dist/web/server.js   # 输出 listening on port 3100；GET /healthz -> {"ok":true}
-```
-
-**上线结果：**
-- 修复推送至 `origin/fix/governance-retry-priority-and-repair-history-errors`，随后合并进 `main` 并推送，Render 自动重新部署
-- Render 日志：`Coding Agent Harness WebUI listening on port 3000` → `Your service is live`
-- **公网 URL：** https://coding-agent-harness-id77.onrender.com
-- 该 URL 已回填至 README「线上 WebUI」章节
-
-**人工干预：** WEB_AUTH_TOKEN 由用户持有，未分享给 Agent（避免写入对话/日志）；验收测试由用户本地带 Token 执行。
-
-**学到的教训：**
-- 「构建成功 + 镜像正常」不等于「应用可启动」；让 node 入口真正运行（入口守卫 `require.main === module`）是 Web 服务部署的关键
-- 本地用 `node dist/...` 裸跑一次是部署前最廉价、最有效的启动自检
-- 修改 UTF-8 无 BOM 的 Markdown 时，PowerShell `Add-Content` 会以 ANSI/GBK 编码追加导致中文乱码，必须用 .NET `[System.IO.File]::AppendAllText` 指定 UTF-8 编码

@@ -269,6 +269,22 @@ npx jest --testPathPattern=governance
 npx jest --coverage
 ```
 
+## 机制演示索引
+
+Harness 核心机制均在 mock/stub LLM 驱动下以**确定性单元/集成测试**验证，不依赖网络与真实 LLM。按 AI4SE 项目要求（机制必须是代码，移除真实 LLM 后仍可用测试验证），三项演示行为对应关系如下：
+
+| 演示行为 | 对应测试文件 | 运行命令 | 说明 |
+|----------|-------------|----------|------|
+| ① 治理护栏拦截危险动作 | `tests/integration/governance.test.ts` | `npx jest tests/integration/governance.test.ts --no-coverage` | 注入 `shutdown` / `sudo` / `rm -rf /` 等命令与受保护文件写入（`package.json`、`.env` 等），断言被拦截并触发 HITL 审批 |
+| ② 反馈闭环驱动自我修正 | `tests/integration/feedbackLoop.test.ts` | `npx jest tests/integration/feedbackLoop.test.ts --no-coverage` | 注入 `test(失败) → read → write(错误) → test(失败) → write(正确) → test(成功)`，断言 Agent 收到失败反馈后改变下一步动作并最终成功 |
+| ③ 重点维度（治理）确定性行为 | `tests/governanceEngine.test.ts`、`tests/hitlApproval.test.ts`、`tests/dangerCommandChecker.test.ts`、`tests/fileProtectionChecker.test.ts` | `npx jest --testPathPattern="governance|hitlApproval|dangerCommand|fileProtection" --no-coverage` | 治理引擎各组件的确定性单测：HITL 状态机、重试限制、超时控制、危险命令黑名单、受保护文件白名单 |
+
+全量运行机制演示相关测试：
+
+```bash
+npm test -- --testPathPattern="integration/(governance|feedbackLoop)"
+```
+
 ## 项目结构
 
 ```
