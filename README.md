@@ -108,7 +108,7 @@ docker run --rm \
 
 ```bash
 git clone <repo-url>
-cd 训练营
+cd 文件夹名
 npm install
 npm run build
 node bin/coding-agent --help
